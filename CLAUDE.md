@@ -74,6 +74,11 @@ Ce n'est pas une migration Flyway (contenu de démo, pas pour la prod). La base 
   Anti-CSRF : avec le cookie, une requête POST/PUT/PATCH/DELETE n'est authentifiée que si elle porte l'en-tête
   `X-Requested-With` (sinon anonyme → 401). `app.auth.cookie-secure` (`COOKIE_SECURE`, défaut `true`, forcé en prod).
   Tests : le jeton se lit dans le cookie (`getResponse().getCookie(SessionCookie.NOM)`), puis s'envoie en `Bearer`.
+- **Anti force brute** (`security/LimiteurConnexions`, appelé par `AuthService.login(request, ip)`) : 5 échecs pour un
+  couple email + IP ou 20 pour une IP → 429 + `Retry-After` pendant 15 min (`app.connexion.*`). Compteurs en mémoire,
+  partagés par tous les tests du contexte : un test qui provoque des échecs de connexion doit utiliser **ses propres IP**
+  (`.with(r -> { r.setRemoteAddr("198.51.100.x"); return r; })`). En prod, l'IP vient de `X-Forwarded-For`
+  (`forward-headers-strategy: framework`) : sans ça, tous les clients auraient l'IP de nginx et 20 échecs bloqueraient tout le monde.
 - L'inscription publique (`/api/auth/register`) donne **toujours** le rôle `lecteur`
   (un test d'intégration le vérifie) — ne jamais laisser le client choisir son rôle.
   Seul l'admin change les rôles (`PUT /api/utilisateurs/{id}/roles`, onglet « Utilisateurs » du dashboard) ;

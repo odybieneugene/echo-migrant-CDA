@@ -199,7 +199,12 @@ curl -I https://echo-migrant.exemple.fr        # HTTP/2 200
 ```
 
 Les en-têtes `X-Forwarded-*` transmis par Caddy puis nginx permettent à Spring Boot de savoir que la
-requête d'origine était en HTTPS (`server.forward-headers-strategy: framework` du profil prod).
+requête d'origine était en HTTPS (`server.forward-headers-strategy: framework` du profil prod), et de
+connaître la **vraie adresse IP du visiteur**, utilisée pour limiter les tentatives de connexion.
+
+> **Ne pas ajouter `trusted_proxies` dans le Caddyfile.** Par défaut, Caddy remplace un `X-Forwarded-For`
+> envoyé par le visiteur : celui-ci ne peut donc pas se faire passer pour une autre adresse et
+> contourner la limite de 5 échecs de connexion.
 
 ## 6. Mise en service : checklist
 
@@ -331,6 +336,8 @@ appelle `/api/ping` toutes les 5 minutes.
 | Page blanche, erreurs 502 sur `/api` | backend encore en démarrage ou arrêté | `logs backend` (démarrage ≈ 20 s) |
 | Envoi d'image refusé (413) | image de plus de 5 Mo | réduire l'image |
 | Tout le monde est déconnecté | `JWT_SECRET` a changé | normal : se reconnecter |
+| « Trop de tentatives de connexion » (429) | 5 échecs pour ce compte depuis cette adresse (ou 20 depuis l'adresse) | attendre 15 min, ou redémarrer le backend (compteurs en mémoire). Journal : `logs backend \| grep "Connexion bloquée"` |
+| Tous les visiteurs bloqués en même temps | la vraie IP n'arrive pas au backend (profil `prod` absent, ou `X-Forwarded-For` non transmis) | vérifier `SPRING_PROFILES_ACTIVE=prod` et les `proxy_set_header` de `nginx.conf` |
 
 ## 10. Ce qui a été vérifié
 
@@ -349,6 +356,7 @@ Sur la machine de développement (Docker Desktop), avec `docker-compose.prod.yml
 | Backend et base injoignables directement | ✅ |
 | Sauvegarde + restauration de la base | ✅ données identiques (articles, comptes, version de schéma) |
 | Sauvegarde + restauration du volume des images | ✅ fichiers identiques (empreinte) |
+| Limite de connexion derrière un proxy (`X-Forwarded-For`) | ✅ test automatisé : un client bloqué ne bloque pas les autres |
 | Jeton en cookie `HttpOnly`/`Secure`/`SameSite=Strict`, build de production servi avec la CSP (Chrome) | ✅ site affiché avec ses styles et polices, connexion, modification d'article, déconnexion ; cookie invisible pour JavaScript ; script injecté bloqué par la CSP |
 
 Non vérifiable hors d'un vrai serveur : DNS, certificat Let's Encrypt, pare-feu UFW.
@@ -359,6 +367,5 @@ Non vérifiable hors d'un vrai serveur : DNS, certificat Let's Encrypt, pare-feu
   GitHub Container Registry et déployer automatiquement sur le serveur (SSH depuis GitHub Actions)
   quand `main` est vert — plus de construction sur le serveur.
 - **Sauvegardes hors site** automatiques (rclone vers un stockage objet) avec alerte en cas d'échec.
-- **Limitation des tentatives de connexion** (anti force brute) sur `/api/auth/login`.
 - **Envoi réel de la newsletter** (service d'emailing) avec lien de désinscription.
 - **Surveillance** : métriques Spring Boot Actuator, tableau de bord, alertes.

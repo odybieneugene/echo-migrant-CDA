@@ -12,6 +12,7 @@ import com.echomigrant.exception.ResourceNotFoundException;
 import com.echomigrant.repository.RoleRepository;
 import com.echomigrant.repository.UtilisateurRepository;
 import com.echomigrant.security.JwtUtil;
+import com.echomigrant.security.LimiteurConnexions;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -32,6 +33,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtUtil jwtUtil;
+    private final LimiteurConnexions limiteurConnexions;
 
     @Transactional
     public SessionOuverte register(RegisterRequest request) {
@@ -58,14 +60,21 @@ public class AuthService {
         return ouvrirSession(utilisateur);
     }
 
-    public SessionOuverte login(LoginRequest request) {
+    /**
+     * @param ip adresse du client, pour limiter les tentatives (voir LimiteurConnexions). Après trop
+     *           d'échecs, même le bon mot de passe est refusé (429) jusqu'à la fin du blocage.
+     */
+    public SessionOuverte login(LoginRequest request, String ip) {
+        limiteurConnexions.verifier(request.email(), ip);
         try {
             authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.email(), request.password())
             );
         } catch (Exception e) {
+            limiteurConnexions.enregistrerEchec(request.email(), ip);
             throw new BadCredentialsException("Identifiants invalides");
         }
+        limiteurConnexions.enregistrerSucces(request.email(), ip);
 
         Utilisateur utilisateur = utilisateurRepository.findByEmail(request.email())
             .orElseThrow(() -> new BadCredentialsException("Identifiants invalides"));

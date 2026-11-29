@@ -9,6 +9,7 @@ import com.echomigrant.dto.auth.SessionOuverte;
 import com.echomigrant.entity.Utilisateur;
 import com.echomigrant.security.SessionCookie;
 import com.echomigrant.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
@@ -37,8 +38,8 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
-        SessionOuverte session = authService.login(request);
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        SessionOuverte session = authService.login(request, http.getRemoteAddr());
         return ResponseEntity.ok()
             .header(HttpHeaders.SET_COOKIE, sessionCookie.creer(session.token(), session.expiration()).toString())
             .body(session.toResponse());

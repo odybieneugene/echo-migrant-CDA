@@ -36,6 +36,11 @@ app:
   jwt:
     secret: ${JWT_SECRET:changeme-super-secret-key-for-echo-migrant-dev-only-please-override-in-prod}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+  connexion:
+    # Protection contre la force brute (LimiteurConnexions)
+    max-echecs-compte: ${CONNEXION_MAX_ECHECS_COMPTE:5}   # même compte, même adresse IP
+    max-echecs-ip: ${CONNEXION_MAX_ECHECS_IP:20}          # même adresse IP, tous comptes
+    duree-blocage: ${CONNEXION_DUREE_BLOCAGE:15m}
   auth:
     # Cookie de session marqué Secure (HTTPS uniquement). Les navigateurs l'acceptent aussi sur
     # http://localhost ; mettre COOKIE_SECURE=false seulement pour un test en HTTP sur une autre adresse.

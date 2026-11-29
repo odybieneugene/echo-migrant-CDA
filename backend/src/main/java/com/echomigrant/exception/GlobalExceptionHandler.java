@@ -1,6 +1,7 @@
 package com.echomigrant.exception;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -47,6 +48,13 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handleBadCredentials(BadCredentialsException ex) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
             .body(ApiError.of(401, "Unauthorized", "Identifiants invalides"));
+    }
+
+    @ExceptionHandler(TropDeTentativesException.class)
+    public ResponseEntity<ApiError> handleTropDeTentatives(TropDeTentativesException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+            .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getSecondesAvantNouvelEssai()))
+            .body(ApiError.of(429, "Too Many Requests", ex.getMessage()));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
