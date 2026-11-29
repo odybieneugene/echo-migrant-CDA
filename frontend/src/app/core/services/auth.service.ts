@@ -4,17 +4,23 @@ import { Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthResponse, Utilisateur } from '../models/models';
 
-const TOKEN_KEY = 'echo_migrant_token';
+/**
+ * Le jeton JWT n'est jamais accessible au JavaScript : l'API le pose dans un cookie HttpOnly,
+ * que le navigateur renvoie seul à chaque appel (withCredentials, voir auth.interceptor.ts).
+ * On ne garde ici que ce qui sert à l'affichage : l'utilisateur et la fin de validité de la session.
+ * Ces informations ne donnent aucun droit : c'est l'API qui vérifie le cookie.
+ */
 const USER_KEY = 'echo_migrant_user';
+const EXPIRATION_KEY = 'echo_migrant_session_fin';
+/** Ancienne clé : le jeton était stocké dans le localStorage avant le passage au cookie HttpOnly. */
+const ANCIENNE_CLE_JETON = 'echo_migrant_token';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  // L'ordre compte : readValidToken() nettoie le stockage si le token a expiré, avant la lecture de l'utilisateur
-  private readonly tokenSignal = signal<string | null>(this.readValidToken());
-  private readonly currentUserSignal = signal<Utilisateur | null>(this.tokenSignal() ? this.readStoredUser() : null);
+  private readonly currentUserSignal = signal<Utilisateur | null>(this.readValidSession());
 
   readonly currentUser = computed(() => this.currentUserSignal());
-  readonly isLoggedIn = computed(() => !!this.tokenSignal());
+  readonly isLoggedIn = computed(() => !!this.currentUserSignal());
 
   constructor(private http: HttpClient) {}
 
@@ -32,15 +38,10 @@ export class AuthService {
     return this.http.put<void>(`${environment.apiUrl}/auth/password`, { motDePasseActuel, nouveauMotDePasse });
   }
 
+  /** Ferme la session ici et demande à l'API d'effacer le cookie (le JavaScript ne peut pas le faire). */
   logout(): void {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
-    this.tokenSignal.set(null);
-    this.currentUserSignal.set(null);
-  }
-
-  getToken(): string | null {
-    return this.tokenSignal();
+    this.clearSession();
+    this.http.post<void>(`${environment.apiUrl}/auth/logout`, {}).subscribe({ error: () => {} });
   }
 
   hasRole(role: string): boolean {
@@ -53,36 +54,36 @@ export class AuthService {
   }
 
   private setSession(res: AuthResponse): void {
-    localStorage.setItem(TOKEN_KEY, res.token);
     localStorage.setItem(USER_KEY, JSON.stringify(res.user));
-    this.tokenSignal.set(res.token);
+    localStorage.setItem(EXPIRATION_KEY, String(res.expiration));
     this.currentUserSignal.set(res.user);
   }
 
-  /** Token stocké s'il est encore valide ; un token expiré (ou illisible) est supprimé. */
-  private readValidToken(): string | null {
-    const token = localStorage.getItem(TOKEN_KEY);
-    if (token && AuthService.isExpired(token)) {
-      localStorage.removeItem(TOKEN_KEY);
+  private clearSession(): void {
+    localStorage.removeItem(USER_KEY);
+    localStorage.removeItem(EXPIRATION_KEY);
+    this.currentUserSignal.set(null);
+  }
+
+  /** Utilisateur stocké si la session n'a pas expiré ; sinon le stockage est nettoyé. */
+  private readValidSession(): Utilisateur | null {
+    localStorage.removeItem(ANCIENNE_CLE_JETON);
+    const fin = Number(localStorage.getItem(EXPIRATION_KEY));
+    const raw = localStorage.getItem(USER_KEY);
+    if (!raw || !AuthService.estEncoreValide(fin)) {
       localStorage.removeItem(USER_KEY);
+      localStorage.removeItem(EXPIRATION_KEY);
       return null;
     }
-    return token;
-  }
-
-  /** Lit la date d'expiration ("exp", en secondes) dans la partie centrale du JWT. */
-  static isExpired(token: string): boolean {
     try {
-      const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-      const { exp } = JSON.parse(atob(payload));
-      return typeof exp === 'number' && exp * 1000 <= Date.now();
+      return JSON.parse(raw) as Utilisateur;
     } catch {
-      return true; // token mal formé : on le considère comme invalide
+      return null;
     }
   }
 
-  private readStoredUser(): Utilisateur | null {
-    const raw = localStorage.getItem(USER_KEY);
-    return raw ? JSON.parse(raw) as Utilisateur : null;
+  /** Vrai si la date de fin (millisecondes depuis 1970) est un nombre et n'est pas dépassée. */
+  static estEncoreValide(fin: number): boolean {
+    return Number.isFinite(fin) && fin > Date.now();
   }
 }

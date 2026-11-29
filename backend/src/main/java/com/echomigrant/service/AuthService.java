@@ -1,10 +1,10 @@
 package com.echomigrant.service;
 
 import com.echomigrant.dto.UtilisateurDto;
-import com.echomigrant.dto.auth.AuthResponse;
 import com.echomigrant.dto.auth.ChangementMotDePasseRequest;
 import com.echomigrant.dto.auth.LoginRequest;
 import com.echomigrant.dto.auth.RegisterRequest;
+import com.echomigrant.dto.auth.SessionOuverte;
 import com.echomigrant.entity.Role;
 import com.echomigrant.entity.Utilisateur;
 import com.echomigrant.exception.BadRequestException;
@@ -34,7 +34,7 @@ public class AuthService {
     private final JwtUtil jwtUtil;
 
     @Transactional
-    public AuthResponse register(RegisterRequest request) {
+    public SessionOuverte register(RegisterRequest request) {
         if (utilisateurRepository.existsByEmail(request.email())) {
             throw new BadRequestException("Un compte existe déjà avec cet email");
         }
@@ -55,11 +55,10 @@ public class AuthService {
 
         utilisateur = utilisateurRepository.save(utilisateur);
 
-        String token = jwtUtil.generateToken(utilisateur.getEmail());
-        return new AuthResponse(token, UtilisateurDto.from(utilisateur));
+        return ouvrirSession(utilisateur);
     }
 
-    public AuthResponse login(LoginRequest request) {
+    public SessionOuverte login(LoginRequest request) {
         try {
             authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.email(), request.password())
@@ -71,8 +70,12 @@ public class AuthService {
         Utilisateur utilisateur = utilisateurRepository.findByEmail(request.email())
             .orElseThrow(() -> new BadCredentialsException("Identifiants invalides"));
 
+        return ouvrirSession(utilisateur);
+    }
+
+    private SessionOuverte ouvrirSession(Utilisateur utilisateur) {
         String token = jwtUtil.generateToken(utilisateur.getEmail());
-        return new AuthResponse(token, UtilisateurDto.from(utilisateur));
+        return new SessionOuverte(token, jwtUtil.extractExpiration(token), UtilisateurDto.from(utilisateur));
     }
 
     /**

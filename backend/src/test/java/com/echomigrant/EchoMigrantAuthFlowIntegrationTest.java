@@ -1,6 +1,8 @@
 package com.echomigrant;
 
+import com.echomigrant.security.SessionCookie;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -42,7 +44,7 @@ class EchoMigrantAuthFlowIntegrationTest {
                 .contentType("application/json")
                 .content(objectMapper.writeValueAsString(registerPayload)))
             .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.token").isNotEmpty())
+            .andExpect(cookie().exists(SessionCookie.NOM))
             .andExpect(jsonPath("$.user.email").value("ody.test@example.com"));
 
         Map<String, String> loginPayload = Map.of(
@@ -50,16 +52,13 @@ class EchoMigrantAuthFlowIntegrationTest {
             "password", "motdepasse123"
         );
 
-        String loginResponse = mockMvc.perform(post("/api/auth/login")
+        Cookie session = mockMvc.perform(post("/api/auth/login")
                 .contentType("application/json")
                 .content(objectMapper.writeValueAsString(loginPayload)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.token").isNotEmpty())
-            .andReturn().getResponse().getContentAsString();
+            .andReturn().getResponse().getCookie(SessionCookie.NOM);
 
-        String token = objectMapper.readTree(loginResponse).get("token").asText();
-
-        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+        mockMvc.perform(get("/api/auth/me").cookie(session))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.email").value("ody.test@example.com"));
     }

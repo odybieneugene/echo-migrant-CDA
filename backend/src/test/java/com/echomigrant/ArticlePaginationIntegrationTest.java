@@ -3,6 +3,7 @@ package com.echomigrant;
 import com.echomigrant.entity.Categorie;
 import com.echomigrant.repository.CategorieRepository;
 import com.echomigrant.repository.StatutRepository;
+import com.echomigrant.security.SessionCookie;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -156,12 +157,11 @@ class ArticlePaginationIntegrationTest {
     }
 
     private String connecterAdmin() throws Exception {
-        String body = mockMvc.perform(post("/api/auth/login")
+        return mockMvc.perform(post("/api/auth/login")
                 .contentType("application/json")
                 .content(objectMapper.writeValueAsString(Map.of(
                     "email", "admin@echomigrant.local", "password", "ChangeMoi123!"))))
             .andExpect(status().isOk())
-            .andReturn().getResponse().getContentAsString();
-        return objectMapper.readTree(body).get("token").asText();
+            .andReturn().getResponse().getCookie(SessionCookie.NOM).getValue();
     }
 }

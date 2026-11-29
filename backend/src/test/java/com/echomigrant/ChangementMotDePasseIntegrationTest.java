@@ -1,5 +1,6 @@
 package com.echomigrant;
 
+import com.echomigrant.security.SessionCookie;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -80,13 +81,12 @@ class ChangementMotDePasseIntegrationTest {
     }
 
     private String inscrire(String email, String motDePasse) throws Exception {
-        String body = mockMvc.perform(post("/api/auth/register")
+        return mockMvc.perform(post("/api/auth/register")
                 .contentType("application/json")
                 .content(objectMapper.writeValueAsString(Map.of(
                     "nom", "Test", "prenom", "Mdp", "email", email, "password", motDePasse))))
             .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return objectMapper.readTree(body).get("token").asText();
+            .andReturn().getResponse().getCookie(SessionCookie.NOM).getValue();
     }
 
     private org.springframework.test.web.servlet.ResultActions connexion(String email, String motDePasse) throws Exception {

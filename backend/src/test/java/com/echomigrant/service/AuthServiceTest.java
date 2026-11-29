@@ -1,6 +1,6 @@
 package com.echomigrant.service;
 
-import com.echomigrant.dto.auth.AuthResponse;
+import com.echomigrant.dto.auth.SessionOuverte;
 import com.echomigrant.dto.auth.RegisterRequest;
 import com.echomigrant.entity.Role;
 import com.echomigrant.entity.Utilisateur;
@@ -57,7 +57,7 @@ class AuthServiceTest {
         });
         when(jwtUtil.generateToken(request.email())).thenReturn("fake-jwt-token");
 
-        AuthResponse response = authService.register(request);
+        SessionOuverte response = authService.register(request);
 
         assertThat(response.token()).isEqualTo("fake-jwt-token");
         assertThat(response.user().email()).isEqualTo("ody@example.com");

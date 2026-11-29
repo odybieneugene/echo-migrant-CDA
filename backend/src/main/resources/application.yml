@@ -36,6 +36,10 @@ app:
   jwt:
     secret: ${JWT_SECRET:changeme-super-secret-key-for-echo-migrant-dev-only-please-override-in-prod}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+  auth:
+    # Cookie de session marqué Secure (HTTPS uniquement). Les navigateurs l'acceptent aussi sur
+    # http://localhost ; mettre COOKIE_SECURE=false seulement pour un test en HTTP sur une autre adresse.
+    cookie-secure: ${COOKIE_SECURE:true}
   uploads:
     dir: ${UPLOADS_DIR:uploads}
     base-url: ${UPLOADS_BASE_URL:http://localhost:8081}

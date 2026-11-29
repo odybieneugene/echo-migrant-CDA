@@ -5,10 +5,13 @@ import com.echomigrant.dto.auth.AuthResponse;
 import com.echomigrant.dto.auth.ChangementMotDePasseRequest;
 import com.echomigrant.dto.auth.LoginRequest;
 import com.echomigrant.dto.auth.RegisterRequest;
+import com.echomigrant.dto.auth.SessionOuverte;
 import com.echomigrant.entity.Utilisateur;
+import com.echomigrant.security.SessionCookie;
 import com.echomigrant.service.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -21,15 +24,32 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final AuthService authService;
+    private final SessionCookie sessionCookie;
 
+    // Le jeton part dans un cookie HttpOnly (voir SessionCookie) ; le corps ne contient que
+    // l'utilisateur et la date d'expiration.
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
+        SessionOuverte session = authService.register(request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .header(HttpHeaders.SET_COOKIE, sessionCookie.creer(session.token(), session.expiration()).toString())
+            .body(session.toResponse());
     }
 
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
-        return ResponseEntity.ok(authService.login(request));
+        SessionOuverte session = authService.login(request);
+        return ResponseEntity.ok()
+            .header(HttpHeaders.SET_COOKIE, sessionCookie.creer(session.token(), session.expiration()).toString())
+            .body(session.toResponse());
+    }
+
+    /** Supprime le cookie de session. Publique : se déconnecter ne demande pas une session valide. */
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout() {
+        return ResponseEntity.noContent()
+            .header(HttpHeaders.SET_COOKIE, sessionCookie.effacer().toString())
+            .build();
     }
 
     // /api/auth/** est public dans SecurityConfig (register, login) : les routes qui exigent

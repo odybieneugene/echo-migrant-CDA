@@ -27,6 +27,9 @@ app:
     allowed-origins: ${CORS_ORIGINS}
   jwt:
     secret: ${JWT_SECRET}
+  auth:
+    # Toujours Secure en production, quelle que soit la variable COOKIE_SECURE
+    cookie-secure: true
   uploads:
     dir: ${UPLOADS_DIR:/app/uploads}
     # Vide = URLs d'images relatives (/uploads/...), servies via le même domaine que le front

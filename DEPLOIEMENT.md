@@ -209,6 +209,9 @@ requête d'origine était en HTTPS (`server.forward-headers-strategy: framework`
 - [ ] `https://` fonctionne, `http://` redirige vers `https://`
 - [ ] `http://IP_DU_SERVEUR:8080` **ne répond pas** depuis l'extérieur (nginx en 127.0.0.1)
 - [ ] Ports 5432 (base) et 8081 (API) fermés depuis l'extérieur : `nmap -p 5432,8081,8080 IP_DU_SERVEUR`
+- [ ] En-têtes : `curl -sI https://echo-migrant.exemple.fr | grep -iE "content-security|strict-transport|x-frame"`
+- [ ] Cookie de session : dans le navigateur (F12 → Application → Cookies), après connexion,
+      `echo_migrant_session` est coché **HttpOnly** et **Secure**, avec SameSite **Strict** ; aucune console ne montre d'erreur CSP
 
 **Juste après**
 - [ ] Se connecter avec le compte admin initial, puis **changer son mot de passe** (« Mon compte »)
@@ -346,6 +349,7 @@ Sur la machine de développement (Docker Desktop), avec `docker-compose.prod.yml
 | Backend et base injoignables directement | ✅ |
 | Sauvegarde + restauration de la base | ✅ données identiques (articles, comptes, version de schéma) |
 | Sauvegarde + restauration du volume des images | ✅ fichiers identiques (empreinte) |
+| Jeton en cookie `HttpOnly`/`Secure`/`SameSite=Strict`, build de production servi avec la CSP (Chrome) | ✅ site affiché avec ses styles et polices, connexion, modification d'article, déconnexion ; cookie invisible pour JavaScript ; script injecté bloqué par la CSP |
 
 Non vérifiable hors d'un vrai serveur : DNS, certificat Let's Encrypt, pare-feu UFW.
 

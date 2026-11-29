@@ -67,6 +67,13 @@ Ce n'est pas une migration Flyway (contenu de démo, pas pour la prod). La base 
 - Sécurité : JWT stateless (`security/JwtUtil`, `JwtAuthenticationFilter`), règles d'URL dans
   `config/SecurityConfig`, droits fins via `@PreAuthorize` sur chaque méthode de contrôleur.
   Rôles : `admin`, `journaliste`, `redacteur`, `lecteur` (table `roles`, authorities `ROLE_XXX`).
+- **Jeton dans un cookie `HttpOnly`** (`security/SessionCookie`, nom `echo_migrant_session`, `Secure`, `SameSite=Strict`,
+  `Path=/api`) posé par `/login` et `/register`, effacé par `POST /api/auth/logout`. Le corps de ces réponses
+  (`AuthResponse`) contient `user` + `expiration`, **jamais le jeton** : ne pas le remettre (le JavaScript pourrait le lire).
+  Le filtre accepte aussi `Authorization: Bearer` (prioritaire : tests, futur client mobile).
+  Anti-CSRF : avec le cookie, une requête POST/PUT/PATCH/DELETE n'est authentifiée que si elle porte l'en-tête
+  `X-Requested-With` (sinon anonyme → 401). `app.auth.cookie-secure` (`COOKIE_SECURE`, défaut `true`, forcé en prod).
+  Tests : le jeton se lit dans le cookie (`getResponse().getCookie(SessionCookie.NOM)`), puis s'envoie en `Bearer`.
 - L'inscription publique (`/api/auth/register`) donne **toujours** le rôle `lecteur`
   (un test d'intégration le vérifie) — ne jamais laisser le client choisir son rôle.
   Seul l'admin change les rôles (`PUT /api/utilisateurs/{id}/roles`, onglet « Utilisateurs » du dashboard) ;
@@ -96,9 +103,14 @@ Ce n'est pas une migration Flyway (contenu de démo, pas pour la prod). La base 
   la rubrique mène à tous les articles. Page `actualites` : filtres `?categorie=ID`, `?q=texte` et `?page=N` (à partir de 1) lus depuis l'URL,
   envoyés à `GET /api/articles/recherche` (public, `page` à partir de 0, `taille` 1–50, réponse `PageResponse`) :
   filtrage et pagination côté serveur.
-- `src/app/core/` : `services/` (appels API), `guards/`, `interceptors/auth.interceptor.ts` (ajoute le Bearer token), `models/models.ts`.
-- Token + utilisateur stockés dans `localStorage` (`echo_migrant_token`, `echo_migrant_user`).
-  Token expiré supprimé au démarrage (`AuthService.isExpired`) ; un 401 de l'API déconnecte et renvoie vers `/login?session=expiree`.
+- `src/app/core/` : `services/` (appels API), `guards/`, `interceptors/auth.interceptor.ts`, `models/models.ts`.
+- Le front ne voit **jamais** le jeton (cookie `HttpOnly`) : l'intercepteur met `withCredentials: true` et l'en-tête
+  `X-Requested-With` sur les appels à l'API uniquement. `localStorage` ne garde que l'affichage : `echo_migrant_user`
+  et `echo_migrant_session_fin` (fin de session) ; session expirée nettoyée au démarrage (`AuthService.estEncoreValide`).
+  `logout()` appelle `POST /auth/logout` (seule façon d'effacer le cookie) ; un 401 de l'API déconnecte et renvoie vers `/login?session=expiree`.
+- **CSP** dans `nginx.conf` (`script-src 'self'`, `connect-src 'self'`…) : pas de script inline ni de ressource externe
+  hors Google Fonts. `"inlineCritical": false` dans `angular.json` est **obligatoire** (sinon un attribut `onload`
+  bloqué par la CSP laisse le site sans CSS). Une nouvelle ressource externe = l'ajouter à la CSP.
 - `app.config.ts` enregistre la locale `fr-FR` (sans elle, les pipes `date` plantent : NG0701).
 - URL de l'API : `environment.ts` = prod (`/api`, relatif, derrière nginx) ; `environment.development.ts` = dev
   (`http://localhost:8081/api`), substitué par `fileReplacements` (angular.json). Aucun `localhost` ailleurs dans le code.

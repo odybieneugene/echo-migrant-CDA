@@ -7,6 +7,7 @@ import com.echomigrant.repository.ArticleRepository;
 import com.echomigrant.repository.CommentaireRepository;
 import com.echomigrant.repository.StatutRepository;
 import com.echomigrant.repository.UtilisateurRepository;
+import com.echomigrant.security.SessionCookie;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -122,12 +123,11 @@ class AccesRessourcesIntegrationTest {
     }
 
     private String inscrire(String email) throws Exception {
-        String body = mockMvc.perform(post("/api/auth/register")
+        return mockMvc.perform(post("/api/auth/register")
                 .contentType("application/json")
                 .content(objectMapper.writeValueAsString(Map.of(
                     "nom", "Test", "prenom", "Utilisateur", "email", email, "password", "motdepasse123"))))
             .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return objectMapper.readTree(body).get("token").asText();
+            .andReturn().getResponse().getCookie(SessionCookie.NOM).getValue();
     }
 }

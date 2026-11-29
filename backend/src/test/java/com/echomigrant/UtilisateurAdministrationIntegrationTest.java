@@ -1,12 +1,15 @@
 package com.echomigrant;
 
 import com.echomigrant.repository.UtilisateurRepository;
+import com.echomigrant.security.SessionCookie;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -116,21 +119,23 @@ class UtilisateurAdministrationIntegrationTest {
     }
 
     private JsonNode inscrire(String email) throws Exception {
-        String body = mockMvc.perform(post("/api/auth/register")
+        MockHttpServletResponse reponse = mockMvc.perform(post("/api/auth/register")
                 .contentType("application/json")
                 .content(objectMapper.writeValueAsString(Map.of(
                     "nom", "Test", "prenom", "Utilisateur", "email", email, "password", "motdepasse123"))))
             .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return objectMapper.readTree(body);
+            .andReturn().getResponse();
+        // corps de la réponse + jeton lu dans le cookie de session
+        ObjectNode inscrit = (ObjectNode) objectMapper.readTree(reponse.getContentAsString());
+        inscrit.put("token", reponse.getCookie(SessionCookie.NOM).getValue());
+        return inscrit;
     }
 
     private String connecter(String email, String password) throws Exception {
-        String body = mockMvc.perform(post("/api/auth/login")
+        return mockMvc.perform(post("/api/auth/login")
                 .contentType("application/json")
                 .content(objectMapper.writeValueAsString(Map.of("email", email, "password", password))))
             .andExpect(status().isOk())
-            .andReturn().getResponse().getContentAsString();
-        return objectMapper.readTree(body).get("token").asText();
+            .andReturn().getResponse().getCookie(SessionCookie.NOM).getValue();
     }
 }

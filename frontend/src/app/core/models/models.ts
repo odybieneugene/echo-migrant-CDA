@@ -6,9 +6,11 @@ export interface Utilisateur {
   roles: string[];
 }
 
+/** Réponse de connexion : le jeton n'y figure pas, il est dans un cookie HttpOnly illisible par JavaScript. */
 export interface AuthResponse {
-  token: string;
   user: Utilisateur;
+  /** Fin de validité de la session, en millisecondes depuis 1970 */
+  expiration: number;
 }
 
 export interface NomDescription {

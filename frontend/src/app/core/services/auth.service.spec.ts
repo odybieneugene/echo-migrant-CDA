@@ -1,54 +1,89 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
 
-/** Fabrique un JWT (non signé : seule la partie centrale est lue côté front). */
-function jeton(payload: object): string {
-  const base64url = (s: string) => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  return `${base64url('{"alg":"HS512"}')}.${base64url(JSON.stringify(payload))}.signature`;
-}
+const UTILISATEUR = { id: 1, nom: 'N', prenom: 'P', email: 'a@b.fr', roles: ['journaliste'] };
 
 describe('AuthService', () => {
-  const maintenantEnSecondes = () => Math.floor(Date.now() / 1000);
-
   afterEach(() => localStorage.clear());
 
-  describe('isExpired', () => {
-    it('jeton valide encore une heure -> non expiré', () => {
-      expect(AuthService.isExpired(jeton({ sub: 'a@b.fr', exp: maintenantEnSecondes() + 3600 }))).toBeFalse();
+  function creerService(): { service: AuthService; http: HttpTestingController } {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    return { service: TestBed.inject(AuthService), http: TestBed.inject(HttpTestingController) };
+  }
+
+  describe('estEncoreValide', () => {
+    it('fin de session dans une heure -> valide', () => {
+      expect(AuthService.estEncoreValide(Date.now() + 3_600_000)).toBeTrue();
     });
 
-    it('jeton expiré depuis une minute -> expiré', () => {
-      expect(AuthService.isExpired(jeton({ sub: 'a@b.fr', exp: maintenantEnSecondes() - 60 }))).toBeTrue();
+    it('fin de session dépassée -> invalide', () => {
+      expect(AuthService.estEncoreValide(Date.now() - 60_000)).toBeFalse();
     });
 
-    it('jeton illisible -> considéré comme expiré', () => {
-      expect(AuthService.isExpired('pas-un-jwt')).toBeTrue();
+    it('date illisible -> invalide', () => {
+      expect(AuthService.estEncoreValide(Number('pas-une-date'))).toBeFalse();
     });
   });
 
-  it('au démarrage, un jeton expiré est retiré du stockage et la session est fermée', () => {
-    localStorage.setItem('echo_migrant_token', jeton({ sub: 'a@b.fr', exp: maintenantEnSecondes() - 60 }));
-    localStorage.setItem('echo_migrant_user', JSON.stringify({ id: 1, nom: 'N', prenom: 'P', email: 'a@b.fr', roles: ['admin'] }));
+  it('au démarrage, une session expirée est retirée du stockage', () => {
+    localStorage.setItem('echo_migrant_user', JSON.stringify({ ...UTILISATEUR, roles: ['admin'] }));
+    localStorage.setItem('echo_migrant_session_fin', String(Date.now() - 60_000));
 
-    TestBed.configureTestingModule({ providers: [provideHttpClient()] });
-    const service = TestBed.inject(AuthService);
+    const { service } = creerService();
 
     expect(service.isLoggedIn()).toBeFalse();
     expect(service.currentUser()).toBeNull();
     expect(service.hasRole('admin')).toBeFalse();
-    expect(localStorage.getItem('echo_migrant_token')).toBeNull();
+    expect(localStorage.getItem('echo_migrant_user')).toBeNull();
   });
 
-  it('au démarrage, un jeton valide garde la session ouverte', () => {
-    localStorage.setItem('echo_migrant_token', jeton({ sub: 'a@b.fr', exp: maintenantEnSecondes() + 3600 }));
-    localStorage.setItem('echo_migrant_user', JSON.stringify({ id: 1, nom: 'N', prenom: 'P', email: 'a@b.fr', roles: ['journaliste'] }));
+  it('au démarrage, une session valide reste ouverte', () => {
+    localStorage.setItem('echo_migrant_user', JSON.stringify(UTILISATEUR));
+    localStorage.setItem('echo_migrant_session_fin', String(Date.now() + 3_600_000));
 
-    TestBed.configureTestingModule({ providers: [provideHttpClient()] });
-    const service = TestBed.inject(AuthService);
+    const { service } = creerService();
 
     expect(service.isLoggedIn()).toBeTrue();
     expect(service.hasRole('journaliste')).toBeTrue();
     expect(service.hasRole('admin')).toBeFalse();
+  });
+
+  it('un ancien jeton laissé dans le localStorage est supprimé au démarrage', () => {
+    localStorage.setItem('echo_migrant_token', 'ancien.jeton.jwt');
+
+    creerService();
+
+    expect(localStorage.getItem('echo_migrant_token')).toBeNull();
+  });
+
+  it('la connexion ne stocke aucun jeton, seulement l\'utilisateur et la fin de session', () => {
+    const { service, http } = creerService();
+    const fin = Date.now() + 3_600_000;
+
+    service.login({ email: 'a@b.fr', password: 'x' }).subscribe();
+    http.expectOne(`${environment.apiUrl}/auth/login`).flush({ user: UTILISATEUR, expiration: fin });
+
+    expect(service.isLoggedIn()).toBeTrue();
+    expect(localStorage.getItem('echo_migrant_session_fin')).toBe(String(fin));
+    expect(Object.keys(localStorage).some((cle) => cle.includes('token'))).toBeFalse();
+    http.verify();
+  });
+
+  it('la déconnexion ferme la session et demande à l\'API d\'effacer le cookie', () => {
+    localStorage.setItem('echo_migrant_user', JSON.stringify(UTILISATEUR));
+    localStorage.setItem('echo_migrant_session_fin', String(Date.now() + 3_600_000));
+    const { service, http } = creerService();
+
+    service.logout();
+
+    expect(service.isLoggedIn()).toBeFalse();
+    expect(localStorage.getItem('echo_migrant_user')).toBeNull();
+    const requete = http.expectOne(`${environment.apiUrl}/auth/logout`);
+    expect(requete.request.method).toBe('POST');
+    requete.flush(null);
+    http.verify();
   });
 });
