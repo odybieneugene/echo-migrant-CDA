@@ -11,7 +11,6 @@ import com.echomigrant.exception.BadRequestException;
 import com.echomigrant.exception.ResourceNotFoundException;
 import com.echomigrant.repository.RoleRepository;
 import com.echomigrant.repository.UtilisateurRepository;
-import com.echomigrant.security.JwtUtil;
 import com.echomigrant.security.LimiteurConnexions;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -32,7 +31,7 @@ public class AuthService {
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
-    private final JwtUtil jwtUtil;
+    private final SessionService sessionService;
     private final LimiteurConnexions limiteurConnexions;
 
     @Transactional
@@ -83,17 +82,17 @@ public class AuthService {
     }
 
     private SessionOuverte ouvrirSession(Utilisateur utilisateur) {
-        String token = jwtUtil.generateToken(utilisateur.getEmail());
-        return new SessionOuverte(token, jwtUtil.extractExpiration(token), UtilisateurDto.from(utilisateur));
+        return sessionService.ouvrir(utilisateur);
     }
 
     /**
      * Vérifie le mot de passe actuel avant d'enregistrer le nouveau (haché en BCrypt).
      * Erreur en 400 et non 401 : l'utilisateur est bien connecté, c'est sa saisie qui est fausse
      * (et un 401 provoquerait sa déconnexion côté front).
+     * Toutes les sessions de l'utilisateur sont ensuite fermées, et une nouvelle est ouverte pour lui.
      */
     @Transactional
-    public void changerMotDePasse(Long utilisateurId, ChangementMotDePasseRequest request) {
+    public SessionOuverte changerMotDePasse(Long utilisateurId, ChangementMotDePasseRequest request) {
         Utilisateur utilisateur = utilisateurRepository.findById(utilisateurId)
             .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable"));
 
@@ -104,5 +103,7 @@ public class AuthService {
             throw new BadRequestException("Le nouveau mot de passe doit être différent de l'actuel");
         }
         utilisateur.setPassword(passwordEncoder.encode(request.nouveauMotDePasse()));
+        sessionService.fermerToutes(utilisateur.getId());
+        return sessionService.ouvrir(utilisateur);
     }
 }

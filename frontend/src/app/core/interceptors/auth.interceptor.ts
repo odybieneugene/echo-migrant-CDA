@@ -1,17 +1,24 @@
-import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, throwError } from 'rxjs';
+import { catchError, of, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../services/auth.service';
 
+/** Routes qui gèrent elles-mêmes la session : jamais de rafraîchissement automatique autour d'elles. */
+const ROUTES_DE_SESSION = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'];
+
 /**
  * Pour chaque appel à l'API :
- * - withCredentials : le navigateur joint le cookie de session HttpOnly (le code ne voit jamais le jeton) ;
- * - X-Requested-With : en-tête exigé par l'API pour accepter le cookie sur une requête qui modifie
+ * - withCredentials : le navigateur joint les cookies de session HttpOnly (le code ne voit jamais les jetons) ;
+ * - X-Requested-With : en-tête exigé par l'API pour accepter un cookie sur une requête qui modifie
  *   des données (un formulaire d'un autre site ne peut pas l'ajouter : protection CSRF).
- * Si l'API répond 401 alors qu'on se croyait connecté, la session n'est plus valable (expirée,
- * compte supprimé...) : déconnexion et retour au login.
+ *
+ * Le jeton d'accès ne dure que 15 minutes :
+ * - s'il expire dans moins de 30 s, la session est rafraîchie AVANT d'envoyer la requête (sinon une
+ *   route publique, comme la lecture d'un brouillon, répondrait comme à un visiteur anonyme) ;
+ * - si l'API répond quand même 401, on rafraîchit une fois et on rejoue la requête ;
+ * - si le rafraîchissement échoue, la session est terminée : déconnexion et retour au login.
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   if (!req.url.startsWith(environment.apiUrl)) {
@@ -20,22 +27,51 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   const authService = inject(AuthService);
   const router = inject(Router);
-  const etaitConnecte = authService.isLoggedIn();
-
-  req = req.clone({
+  const preparer = (r: HttpRequest<unknown>) => r.clone({
     withCredentials: true,
     setHeaders: { 'X-Requested-With': 'XMLHttpRequest' }
   });
 
-  return next(req).pipe(
+  if (ROUTES_DE_SESSION.some((route) => req.url.endsWith(route))) {
+    return next(preparer(req));
+  }
+
+  const terminerSession = () => {
+    authService.logout();
+    router.navigate(['/login'], { queryParams: { session: 'expiree' } });
+  };
+
+  const envoyer = () => next(preparer(req)).pipe(
     catchError((err: unknown) => {
-      // Un 401 sur /auth/login = mauvais identifiants : c'est au formulaire de l'afficher
-      const routeDeSession = req.url.endsWith('/auth/login') || req.url.endsWith('/auth/logout');
-      if (err instanceof HttpErrorResponse && err.status === 401 && etaitConnecte && !routeDeSession) {
-        authService.logout();
-        router.navigate(['/login'], { queryParams: { session: 'expiree' } });
+      if (!(err instanceof HttpErrorResponse) || err.status !== 401 || !authService.isLoggedIn()) {
+        return throwError(() => err);
       }
-      return throwError(() => err);
+      return authService.rafraichir().pipe(
+        catchError(() => {
+          terminerSession();
+          return throwError(() => err);
+        }),
+        // Requête rejouée une seule fois : un nouveau 401 n'entraîne pas d'autre rafraîchissement
+        switchMap(() => next(preparer(req)).pipe(
+          catchError((erreur: unknown) => {
+            if (erreur instanceof HttpErrorResponse && erreur.status === 401) {
+              terminerSession();
+            }
+            return throwError(() => erreur);
+          })
+        ))
+      );
     })
   );
+
+  if (authService.isLoggedIn() && authService.accesBientotExpire()) {
+    return authService.rafraichir().pipe(
+      catchError(() => {
+        terminerSession(); // session finie : la requête part quand même, en visiteur anonyme
+        return of(null);
+      }),
+      switchMap(() => envoyer())
+    );
+  }
+  return envoyer();
 };

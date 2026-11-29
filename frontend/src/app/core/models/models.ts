@@ -6,11 +6,13 @@ export interface Utilisateur {
   roles: string[];
 }
 
-/** Réponse de connexion : le jeton n'y figure pas, il est dans un cookie HttpOnly illisible par JavaScript. */
+/** Réponse de connexion : les jetons n'y figurent pas, ils sont dans des cookies HttpOnly illisibles par JavaScript. */
 export interface AuthResponse {
   user: Utilisateur;
-  /** Fin de validité de la session, en millisecondes depuis 1970 */
+  /** Fin de la session (au-delà, il faut se reconnecter), en millisecondes depuis 1970 */
   expiration: number;
+  /** Fin du jeton d'accès de 15 minutes : le front rafraîchit la session juste avant */
+  expirationAcces: number;
 }
 
 export interface NomDescription {

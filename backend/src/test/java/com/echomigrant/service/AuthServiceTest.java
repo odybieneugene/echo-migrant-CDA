@@ -1,5 +1,6 @@
 package com.echomigrant.service;
 
+import com.echomigrant.dto.UtilisateurDto;
 import com.echomigrant.dto.auth.SessionOuverte;
 import com.echomigrant.dto.auth.RegisterRequest;
 import com.echomigrant.entity.Role;
@@ -7,7 +8,6 @@ import com.echomigrant.entity.Utilisateur;
 import com.echomigrant.exception.BadRequestException;
 import com.echomigrant.repository.RoleRepository;
 import com.echomigrant.repository.UtilisateurRepository;
-import com.echomigrant.security.JwtUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,7 +32,7 @@ class AuthServiceTest {
     @Mock private RoleRepository roleRepository;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private AuthenticationManager authenticationManager;
-    @Mock private JwtUtil jwtUtil;
+    @Mock private SessionService sessionService;
 
     @InjectMocks
     private AuthService authService;
@@ -55,11 +56,12 @@ class AuthServiceTest {
             u.setId(1L);
             return u;
         });
-        when(jwtUtil.generateToken(request.email())).thenReturn("fake-jwt-token");
+        when(sessionService.ouvrir(any(Utilisateur.class))).thenAnswer(inv -> new SessionOuverte(
+            "fake-jwt-token", Instant.now(), "fake-refresh", Instant.now(), UtilisateurDto.from(inv.getArgument(0))));
 
         SessionOuverte response = authService.register(request);
 
-        assertThat(response.token()).isEqualTo("fake-jwt-token");
+        assertThat(response.jetonAcces()).isEqualTo("fake-jwt-token");
         assertThat(response.user().email()).isEqualTo("ody@example.com");
         assertThat(response.user().roles()).contains(Role.LECTEUR);
         verify(utilisateurRepository).save(any(Utilisateur.class));

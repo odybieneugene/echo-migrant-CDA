@@ -53,6 +53,8 @@ services:
       ADMIN_DEFAULT_PASSWORD: ${ADMIN_DEFAULT_PASSWORD:?ADMIN_DEFAULT_PASSWORD manquant dans .env}
       CORS_ORIGINS: ${PUBLIC_URL:?PUBLIC_URL manquant dans .env}
       UPLOADS_BASE_URL: ""
+      # Durée maximale d'une session (jeton de rafraîchissement) ; facultatif, 7 jours par défaut
+      DUREE_SESSION: ${DUREE_SESSION:-7d}
     volumes:
       - uploads:/app/uploads
     depends_on:

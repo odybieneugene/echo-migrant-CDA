@@ -1,5 +1,7 @@
 package com.echomigrant.exception;
 
+import com.echomigrant.security.SessionCookie;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -28,7 +30,10 @@ import java.util.Map;
 
 @RestControllerAdvice
 @Slf4j
+@RequiredArgsConstructor
 public class GlobalExceptionHandler {
+
+    private final SessionCookie sessionCookie;
 
     private static final AuthenticationTrustResolver TRUST_RESOLVER = new AuthenticationTrustResolverImpl();
 
@@ -48,6 +53,14 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handleBadCredentials(BadCredentialsException ex) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
             .body(ApiError.of(401, "Unauthorized", "Identifiants invalides"));
+    }
+
+    /** Session terminée : 401, et les cookies de session sont effacés du navigateur. */
+    @ExceptionHandler(SessionInvalideException.class)
+    public ResponseEntity<ApiError> handleSessionInvalide(SessionInvalideException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+            .header(HttpHeaders.SET_COOKIE, sessionCookie.effacer().toArray(String[]::new))
+            .body(ApiError.of(401, "Unauthorized", ex.getMessage()));
     }
 
     @ExceptionHandler(TropDeTentativesException.class)

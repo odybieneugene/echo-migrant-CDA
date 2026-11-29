@@ -215,8 +215,9 @@ connaître la **vraie adresse IP du visiteur**, utilisée pour limiter les tenta
 - [ ] `http://IP_DU_SERVEUR:8080` **ne répond pas** depuis l'extérieur (nginx en 127.0.0.1)
 - [ ] Ports 5432 (base) et 8081 (API) fermés depuis l'extérieur : `nmap -p 5432,8081,8080 IP_DU_SERVEUR`
 - [ ] En-têtes : `curl -sI https://echo-migrant.exemple.fr | grep -iE "content-security|strict-transport|x-frame"`
-- [ ] Cookie de session : dans le navigateur (F12 → Application → Cookies), après connexion,
-      `echo_migrant_session` est coché **HttpOnly** et **Secure**, avec SameSite **Strict** ; aucune console ne montre d'erreur CSP
+- [ ] Cookies de session : dans le navigateur (F12 → Application → Cookies), après connexion,
+      `echo_migrant_session` (accès, 15 min) et `echo_migrant_refresh` (7 jours, chemin `/api/auth`) sont cochés
+      **HttpOnly** et **Secure**, avec SameSite **Strict** ; aucune console ne montre d'erreur CSP
 
 **Juste après**
 - [ ] Se connecter avec le compte admin initial, puis **changer son mot de passe** (« Mon compte »)
@@ -336,6 +337,8 @@ appelle `/api/ping` toutes les 5 minutes.
 | Page blanche, erreurs 502 sur `/api` | backend encore en démarrage ou arrêté | `logs backend` (démarrage ≈ 20 s) |
 | Envoi d'image refusé (413) | image de plus de 5 Mo | réduire l'image |
 | Tout le monde est déconnecté | `JWT_SECRET` a changé | normal : se reconnecter |
+| Déconnecté après 7 jours | fin normale de la session (jeton de rafraîchissement) | se reconnecter ; durée réglable : `DUREE_SESSION` (ex. `14d`) dans `.env` |
+| « Session expirée » juste après un changement de mot de passe, sur un autre appareil | normal : changer son mot de passe ferme toutes les autres sessions | se reconnecter avec le nouveau mot de passe |
 | « Trop de tentatives de connexion » (429) | 5 échecs pour ce compte depuis cette adresse (ou 20 depuis l'adresse) | attendre 15 min, ou redémarrer le backend (compteurs en mémoire). Journal : `logs backend \| grep "Connexion bloquée"` |
 | Tous les visiteurs bloqués en même temps | la vraie IP n'arrive pas au backend (profil `prod` absent, ou `X-Forwarded-For` non transmis) | vérifier `SPRING_PROFILES_ACTIVE=prod` et les `proxy_set_header` de `nginx.conf` |
 
@@ -357,6 +360,7 @@ Sur la machine de développement (Docker Desktop), avec `docker-compose.prod.yml
 | Sauvegarde + restauration de la base | ✅ données identiques (articles, comptes, version de schéma) |
 | Sauvegarde + restauration du volume des images | ✅ fichiers identiques (empreinte) |
 | Limite de connexion derrière un proxy (`X-Forwarded-For`) | ✅ test automatisé : un client bloqué ne bloque pas les autres |
+| Jeton d'accès court + rafraîchissement (PostgreSQL, Chrome, accès réglé à 1 min pour le test) | ✅ migration V8 appliquée ; accès renouvelé automatiquement avant expiration ; rotation visible en base (ancien jeton révoqué, empreinte du remplaçant) ; après déconnexion, `/me` et `/refresh` → 401 |
 | Jeton en cookie `HttpOnly`/`Secure`/`SameSite=Strict`, build de production servi avec la CSP (Chrome) | ✅ site affiché avec ses styles et polices, connexion, modification d'article, déconnexion ; cookie invisible pour JavaScript ; script injecté bloqué par la CSP |
 
 Non vérifiable hors d'un vrai serveur : DNS, certificat Let's Encrypt, pare-feu UFW.

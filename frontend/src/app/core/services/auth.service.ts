@@ -1,23 +1,30 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, tap } from 'rxjs';
+import { Observable, finalize, shareReplay, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthResponse, Utilisateur } from '../models/models';
 
 /**
- * Le jeton JWT n'est jamais accessible au JavaScript : l'API le pose dans un cookie HttpOnly,
+ * Les jetons ne sont jamais accessibles au JavaScript : l'API les pose dans des cookies HttpOnly,
  * que le navigateur renvoie seul à chaque appel (withCredentials, voir auth.interceptor.ts).
- * On ne garde ici que ce qui sert à l'affichage : l'utilisateur et la fin de validité de la session.
- * Ces informations ne donnent aucun droit : c'est l'API qui vérifie le cookie.
+ * - jeton d'accès : 15 minutes ;
+ * - jeton de rafraîchissement : prolonge la session (7 jours au plus) sans redemander le mot de passe.
+ * On ne garde ici que ce qui sert à l'affichage et au bon moment du rafraîchissement : l'utilisateur,
+ * la fin de la session et la fin du jeton d'accès. Ces informations ne donnent aucun droit.
  */
 const USER_KEY = 'echo_migrant_user';
 const EXPIRATION_KEY = 'echo_migrant_session_fin';
+const EXPIRATION_ACCES_KEY = 'echo_migrant_acces_fin';
 /** Ancienne clé : le jeton était stocké dans le localStorage avant le passage au cookie HttpOnly. */
 const ANCIENNE_CLE_JETON = 'echo_migrant_token';
+/** On rafraîchit un peu avant la fin du jeton d'accès, pour ne pas envoyer une requête qui échouerait. */
+const MARGE_RAFRAICHISSEMENT_MS = 30_000;
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly currentUserSignal = signal<Utilisateur | null>(this.readValidSession());
+  /** Rafraîchissement en cours, partagé : dix requêtes simultanées ne déclenchent qu'un seul appel. */
+  private rafraichissementEnCours: Observable<AuthResponse> | null = null;
 
   readonly currentUser = computed(() => this.currentUserSignal());
   readonly isLoggedIn = computed(() => !!this.currentUserSignal());
@@ -34,11 +41,32 @@ export class AuthService {
       .pipe(tap((res) => this.setSession(res)));
   }
 
+  /** Nouveau jeton d'accès contre le jeton de rafraîchissement (tous deux dans des cookies). */
+  rafraichir(): Observable<AuthResponse> {
+    if (!this.rafraichissementEnCours) {
+      this.rafraichissementEnCours = this.http.post<AuthResponse>(`${environment.apiUrl}/auth/refresh`, {}).pipe(
+        tap((res) => this.setSession(res)),
+        finalize(() => (this.rafraichissementEnCours = null)),
+        shareReplay(1)
+      );
+    }
+    return this.rafraichissementEnCours;
+  }
+
+  /**
+   * Vrai si le jeton d'accès expire dans moins de 30 secondes. Lu dans le localStorage à chaque
+   * fois : un autre onglet a pu rafraîchir la session entre-temps.
+   */
+  accesBientotExpire(): boolean {
+    const fin = Number(localStorage.getItem(EXPIRATION_ACCES_KEY));
+    return !Number.isFinite(fin) || fin - Date.now() < MARGE_RAFRAICHISSEMENT_MS;
+  }
+
   changerMotDePasse(motDePasseActuel: string, nouveauMotDePasse: string): Observable<void> {
     return this.http.put<void>(`${environment.apiUrl}/auth/password`, { motDePasseActuel, nouveauMotDePasse });
   }
 
-  /** Ferme la session ici et demande à l'API d'effacer le cookie (le JavaScript ne peut pas le faire). */
+  /** Ferme la session ici et demande à l'API de la révoquer et d'effacer les cookies. */
   logout(): void {
     this.clearSession();
     this.http.post<void>(`${environment.apiUrl}/auth/logout`, {}).subscribe({ error: () => {} });
@@ -56,12 +84,14 @@ export class AuthService {
   private setSession(res: AuthResponse): void {
     localStorage.setItem(USER_KEY, JSON.stringify(res.user));
     localStorage.setItem(EXPIRATION_KEY, String(res.expiration));
+    localStorage.setItem(EXPIRATION_ACCES_KEY, String(res.expirationAcces));
     this.currentUserSignal.set(res.user);
   }
 
   private clearSession(): void {
     localStorage.removeItem(USER_KEY);
     localStorage.removeItem(EXPIRATION_KEY);
+    localStorage.removeItem(EXPIRATION_ACCES_KEY);
     this.currentUserSignal.set(null);
   }
 
@@ -73,6 +103,7 @@ export class AuthService {
     if (!raw || !AuthService.estEncoreValide(fin)) {
       localStorage.removeItem(USER_KEY);
       localStorage.removeItem(EXPIRATION_KEY);
+      localStorage.removeItem(EXPIRATION_ACCES_KEY);
       return null;
     }
     try {

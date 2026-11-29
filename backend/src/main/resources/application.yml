@@ -35,7 +35,8 @@ app:
     allowed-origins: ${CORS_ORIGINS:http://localhost:4300}
   jwt:
     secret: ${JWT_SECRET:changeme-super-secret-key-for-echo-migrant-dev-only-please-override-in-prod}
-    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+    # Jeton d'accès court : 15 min. La session dure plus longtemps grâce au jeton de rafraîchissement.
+    expiration-ms: ${JWT_EXPIRATION_MS:900000}
   connexion:
     # Protection contre la force brute (LimiteurConnexions)
     max-echecs-compte: ${CONNEXION_MAX_ECHECS_COMPTE:5}   # même compte, même adresse IP
@@ -45,6 +46,10 @@ app:
     # Cookie de session marqué Secure (HTTPS uniquement). Les navigateurs l'acceptent aussi sur
     # http://localhost ; mettre COOKIE_SECURE=false seulement pour un test en HTTP sur une autre adresse.
     cookie-secure: ${COOKIE_SECURE:true}
+    # Durée maximale d'une session après la connexion (le jeton de rafraîchissement ne la prolonge pas)
+    duree-session: ${DUREE_SESSION:7d}
+    # Deux onglets qui rafraîchissent en même temps : le second ne déclenche pas l'alarme de vol
+    delai-grace-rafraichissement: 60s
   uploads:
     dir: ${UPLOADS_DIR:uploads}
     base-url: ${UPLOADS_BASE_URL:http://localhost:8081}

@@ -63,13 +63,21 @@ Ce n'est pas une migration Flyway (contenu de démo, pas pour la prod). La base 
 - `controller/` REST sous `/api/*` → `service/` (logique article/auth/fichiers) → `repository/` (Spring Data JPA) → `entity/`.
 - `dto/` : records Java (`XxxRequest` en entrée, `XxxDto`/`XxxResponse` en sortie avec `from(entity)`).
 - Schéma géré **uniquement par Flyway** (`src/main/resources/db/migration`, `ddl-auto: validate`).
-  Toute modif de schéma = nouvelle migration (`V8__...sql` pour la prochaine), ne jamais éditer une migration déjà appliquée.
+  Toute modif de schéma = nouvelle migration (`V9__...sql` pour la prochaine), ne jamais éditer une migration déjà appliquée.
 - Sécurité : JWT stateless (`security/JwtUtil`, `JwtAuthenticationFilter`), règles d'URL dans
   `config/SecurityConfig`, droits fins via `@PreAuthorize` sur chaque méthode de contrôleur.
   Rôles : `admin`, `journaliste`, `redacteur`, `lecteur` (table `roles`, authorities `ROLE_XXX`).
-- **Jeton dans un cookie `HttpOnly`** (`security/SessionCookie`, nom `echo_migrant_session`, `Secure`, `SameSite=Strict`,
-  `Path=/api`) posé par `/login` et `/register`, effacé par `POST /api/auth/logout`. Le corps de ces réponses
-  (`AuthResponse`) contient `user` + `expiration`, **jamais le jeton** : ne pas le remettre (le JavaScript pourrait le lire).
+- **Jetons dans des cookies `HttpOnly`** (`security/SessionCookie`, `Secure`, `SameSite=Strict`), **jamais dans le corps**
+  des réponses (`AuthResponse` = `user` + `expiration` (fin de session) + `expirationAcces`) :
+  - accès : JWT de **15 min** (`app.jwt.expiration-ms`), cookie `echo_migrant_session`, `Path=/api` ;
+  - rafraîchissement : 256 bits aléatoires, cookie `echo_migrant_refresh`, `Path=/api/auth`, session de **7 jours** max
+    (`app.auth.duree-session`, la rotation ne la prolonge pas). Table `jetons_rafraichissement` (V8) : **empreinte SHA-256**
+    seulement. `service/SessionService` : `ouvrir`, `rafraichir` (rotation, `SELECT … FOR UPDATE` en SQL natif car `@Lock`
+    génère `FOR NO KEY UPDATE`, inconnu de H2), `fermer`, `fermerToutes`. Jeton déjà remplacé présenté à nouveau → vol
+    probable → toutes les sessions de l'utilisateur fermées, sauf dans les 60 s (`delai-grace-rafraichissement`) si son
+    remplaçant est actif (deux onglets) : nouvel accès seulement. `SessionInvalideException` → 401 + cookies effacés.
+  - `POST /api/auth/refresh` (exige `X-Requested-With`), `POST /api/auth/logout` (révoque en base + efface les cookies).
+    Changer son mot de passe ferme toutes les sessions et en rouvre une pour l'appareil utilisé.
   Le filtre accepte aussi `Authorization: Bearer` (prioritaire : tests, futur client mobile).
   Anti-CSRF : avec le cookie, une requête POST/PUT/PATCH/DELETE n'est authentifiée que si elle porte l'en-tête
   `X-Requested-With` (sinon anonyme → 401). `app.auth.cookie-secure` (`COOKIE_SECURE`, défaut `true`, forcé en prod).
@@ -109,10 +117,13 @@ Ce n'est pas une migration Flyway (contenu de démo, pas pour la prod). La base 
   envoyés à `GET /api/articles/recherche` (public, `page` à partir de 0, `taille` 1–50, réponse `PageResponse`) :
   filtrage et pagination côté serveur.
 - `src/app/core/` : `services/` (appels API), `guards/`, `interceptors/auth.interceptor.ts`, `models/models.ts`.
-- Le front ne voit **jamais** le jeton (cookie `HttpOnly`) : l'intercepteur met `withCredentials: true` et l'en-tête
-  `X-Requested-With` sur les appels à l'API uniquement. `localStorage` ne garde que l'affichage : `echo_migrant_user`
-  et `echo_migrant_session_fin` (fin de session) ; session expirée nettoyée au démarrage (`AuthService.estEncoreValide`).
-  `logout()` appelle `POST /auth/logout` (seule façon d'effacer le cookie) ; un 401 de l'API déconnecte et renvoie vers `/login?session=expiree`.
+- Le front ne voit **jamais** les jetons (cookies `HttpOnly`) : l'intercepteur met `withCredentials: true` et l'en-tête
+  `X-Requested-With` sur les appels à l'API uniquement. `localStorage` ne garde que `echo_migrant_user`,
+  `echo_migrant_session_fin` et `echo_migrant_acces_fin` ; session expirée nettoyée au démarrage (`AuthService.estEncoreValide`).
+  Accès qui expire dans < 30 s → `AuthService.rafraichir()` (un seul appel partagé) **avant** la requête : sinon une route
+  publique (brouillon en prévisualisation) répondrait comme à un anonyme (404) sans 401 pour déclencher le rafraîchissement.
+  401 alors que connecté → rafraîchir puis rejouer une fois ; échec → `logout()` + `/login?session=expiree`.
+  Les routes `/auth/login|register|refresh|logout` ne déclenchent jamais de rafraîchissement.
 - **CSP** dans `nginx.conf` (`script-src 'self'`, `connect-src 'self'`…) : pas de script inline ni de ressource externe
   hors Google Fonts. `"inlineCritical": false` dans `angular.json` est **obligatoire** (sinon un attribut `onload`
   bloqué par la CSP laisse le site sans CSS). Une nouvelle ressource externe = l'ajouter à la CSP.
