@@ -27,34 +27,34 @@ class ChangementMotDePasseIntegrationTest {
     @Test
     void changementReussi_ancienRefuse_nouveauAccepte() throws Exception {
         String email = emailUnique();
-        String token = inscrire(email, "ancien123");
+        String token = inscrire(email, "ancien-mdp-123");
 
-        changer(token, "ancien123", "nouveau456").andExpect(status().isNoContent());
+        changer(token, "ancien-mdp-123", "nouveau-mdp-456").andExpect(status().isNoContent());
 
-        connexion(email, "ancien123").andExpect(status().isUnauthorized());
-        connexion(email, "nouveau456").andExpect(status().isOk());
+        connexion(email, "ancien-mdp-123").andExpect(status().isUnauthorized());
+        connexion(email, "nouveau-mdp-456").andExpect(status().isOk());
     }
 
     @Test
     void motDePasseActuelFaux_400_etRienNeChange() throws Exception {
         String email = emailUnique();
-        String token = inscrire(email, "ancien123");
+        String token = inscrire(email, "ancien-mdp-123");
 
-        changer(token, "mauvais", "nouveau456")
+        changer(token, "mauvais", "nouveau-mdp-456")
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.message").value("Mot de passe actuel incorrect"));
 
-        connexion(email, "ancien123").andExpect(status().isOk());
+        connexion(email, "ancien-mdp-123").andExpect(status().isOk());
     }
 
     @Test
     void nouveauIdentiqueOuTropCourt_400() throws Exception {
-        String token = inscrire(emailUnique(), "ancien123");
+        String token = inscrire(emailUnique(), "ancien-mdp-123");
 
-        changer(token, "ancien123", "ancien123")
+        changer(token, "ancien-mdp-123", "ancien-mdp-123")
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.message").value("Le nouveau mot de passe doit être différent de l'actuel"));
-        changer(token, "ancien123", "abc")
+        changer(token, "ancien-mdp-123", "abc")
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.fieldErrors.nouveauMotDePasse").exists());
     }
@@ -64,7 +64,7 @@ class ChangementMotDePasseIntegrationTest {
         mockMvc.perform(put("/api/auth/password")
                 .contentType("application/json")
                 .content(objectMapper.writeValueAsString(Map.of(
-                    "motDePasseActuel", "x", "nouveauMotDePasse", "nouveau456"))))
+                    "motDePasseActuel", "x", "nouveauMotDePasse", "nouveau-mdp-456"))))
             .andExpect(status().isUnauthorized());
     }
 

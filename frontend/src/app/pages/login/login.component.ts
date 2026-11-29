@@ -26,7 +26,7 @@ export class LoginComponent {
     nom: ['', Validators.required],
     prenom: ['', Validators.required],
     email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(6)]]
+    password: ['', [Validators.required, Validators.minLength(12)]]
   });
 
   /** Renseigné par l'intercepteur HTTP quand l'API a refusé un token (session expirée). */
@@ -55,6 +55,7 @@ export class LoginComponent {
 
   submitRegister(): void {
     if (this.registerForm.invalid) {
+      this.registerForm.markAllAsTouched(); // affiche les messages sous les champs à corriger
       return;
     }
     this.loading = true;

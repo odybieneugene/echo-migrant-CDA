@@ -129,7 +129,10 @@ Ce n'est pas une migration Flyway (contenu de démo, pas pour la prod). La base 
 - Droits sur les articles : admin et journaliste modifient tout et suppriment ; un **rédacteur** crée,
   ne modifie que **ses** articles (`ArticleService.verifierDroitDeModification`, 403) et ne supprime pas.
   Le dashboard masque les boutons selon les mêmes règles (`peutModifier`/`peutSupprimer`).
-- Comptes de démo (un par rôle, mot de passe `Demo2026!`) : `python scripts/demo/creer-comptes-demo.py` (rejouable).
+- Comptes de démo (un par rôle, mot de passe `DemoEcho2026!`, ou `Demo2026!` pour ceux créés avant la règle des
+  12 caractères) : `python scripts/demo/creer-comptes-demo.py` (rejouable, ne change pas le mot de passe d'un compte existant).
+- Mots de passe choisis par l'utilisateur : `@MotDePasseRobuste` (`security/`) = 12 caractères minimum, 72 octets maximum
+  (limite de BCrypt) ; à mettre sur tout nouveau champ de mot de passe d'un DTO. Côté front : `Validators.minLength(12)`.
 - Recherche : colonne `articles.texte_recherche` (titre + résumé en minuscules sans accents, migration V7),
   recalculée par `Article` (`@PrePersist`/`@PreUpdate`). Un `INSERT` SQL direct doit la recalculer
   (voir la fin de `scripts/demo/import-articles-laravel.sql`), sinon l'article est introuvable par la recherche.

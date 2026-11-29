@@ -26,7 +26,7 @@ export class MonCompteComponent {
 
   form = this.fb.nonNullable.group({
     motDePasseActuel: ['', Validators.required],
-    nouveauMotDePasse: ['', [Validators.required, Validators.minLength(6)]],
+    nouveauMotDePasse: ['', [Validators.required, Validators.minLength(12)]],
     confirmation: ['', Validators.required]
   }, { validators: confirmationIdentique });
 
