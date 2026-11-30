@@ -5,6 +5,8 @@ import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@
 import { Utilisateur } from '../../core/models/models';
 import { UtilisateurService } from '../../core/services/utilisateur.service';
 import { AuthService } from '../../core/services/auth.service';
+import { AvatarComponent } from '../avatar/avatar.component';
+import { verifierPhoto } from '../avatar/verifier-photo';
 
 /** Rôles fixes posés par les migrations, du plus élevé au plus simple. */
 export const ROLES = [
@@ -22,7 +24,7 @@ export const ROLES = [
 @Component({
   selector: 'app-dashboard-utilisateurs',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, AvatarComponent],
   templateUrl: './dashboard-utilisateurs.component.html'
 })
 export class DashboardUtilisateursComponent implements OnInit {
@@ -118,6 +120,41 @@ export class DashboardUtilisateursComponent implements OnInit {
         this.afficherErreur(err);
       }
     });
+  }
+
+  /** L'admin change la photo de quelqu'un. */
+  choisirPhoto(utilisateur: Utilisateur, evenement: Event): void {
+    const champ = evenement.target as HTMLInputElement;
+    const photo = champ.files?.[0];
+    champ.value = '';
+    if (!photo) {
+      return;
+    }
+    const probleme = verifierPhoto(photo);
+    if (probleme) {
+      this.message = { type: 'danger', texte: probleme };
+      return;
+    }
+    this.utilisateurService.changerPhoto(utilisateur.id, photo).subscribe({
+      next: (maj) => this.photoModifiee(utilisateur, maj, `Photo de ${utilisateur.prenom} ${utilisateur.nom} mise à jour.`),
+      error: (err) => this.afficherErreur(err)
+    });
+  }
+
+  /** L'admin retire la photo de quelqu'un (ex. photo inappropriée). */
+  retirerPhoto(utilisateur: Utilisateur): void {
+    this.utilisateurService.retirerPhoto(utilisateur.id).subscribe({
+      next: (maj) => this.photoModifiee(utilisateur, maj, `Photo de ${utilisateur.prenom} ${utilisateur.nom} retirée.`),
+      error: (err) => this.afficherErreur(err)
+    });
+  }
+
+  private photoModifiee(utilisateur: Utilisateur, maj: Utilisateur, texte: string): void {
+    utilisateur.photoUrl = maj.photoUrl;
+    if (this.estMoi(utilisateur)) {
+      this.authService.mettreAJourUtilisateur(maj); // l'avatar du menu suit
+    }
+    this.message = { type: 'success', texte };
   }
 
   supprimer(utilisateur: Utilisateur): void {

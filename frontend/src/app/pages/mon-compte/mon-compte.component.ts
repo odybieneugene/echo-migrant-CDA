@@ -1,7 +1,11 @@
 import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Utilisateur } from '../../core/models/models';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { AuthService } from '../../core/services/auth.service';
+import { UtilisateurService } from '../../core/services/utilisateur.service';
+import { AvatarComponent } from '../../components/avatar/avatar.component';
+import { verifierPhoto } from '../../components/avatar/verifier-photo';
 
 /** Les deux saisies du nouveau mot de passe doivent être identiques. */
 function confirmationIdentique(group: AbstractControl): ValidationErrors | null {
@@ -13,12 +17,17 @@ function confirmationIdentique(group: AbstractControl): ValidationErrors | null 
 @Component({
   selector: 'app-mon-compte',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, AvatarComponent],
   templateUrl: './mon-compte.component.html'
 })
 export class MonCompteComponent {
   readonly authService = inject(AuthService);
   private fb = inject(FormBuilder);
+  private utilisateurService = inject(UtilisateurService);
+
+  /** Photo de profil : envoi en cours, et message de résultat. */
+  photoEnCours = false;
+  messagePhoto: { type: 'success' | 'danger'; texte: string } | null = null;
 
   readonly libellesRoles: Record<string, string> = {
     admin: 'Administrateur', journaliste: 'Journaliste', redacteur: 'Rédacteur', lecteur: 'Lecteur'
@@ -33,6 +42,44 @@ export class MonCompteComponent {
   loading = false;
   succes = false;
   erreur = '';
+
+  choisirPhoto(evenement: Event): void {
+    const champ = evenement.target as HTMLInputElement;
+    const photo = champ.files?.[0];
+    champ.value = ''; // permet de rechoisir le même fichier
+    if (!photo) {
+      return;
+    }
+    const probleme = verifierPhoto(photo);
+    if (probleme) {
+      this.messagePhoto = { type: 'danger', texte: probleme };
+      return;
+    }
+    this.photoEnCours = true;
+    this.utilisateurService.changerMaPhoto(photo).subscribe({
+      next: (user) => this.photoEnregistree(user, 'Votre photo de profil a été mise à jour.'),
+      error: (err) => this.photoEnErreur(err)
+    });
+  }
+
+  retirerPhoto(): void {
+    this.photoEnCours = true;
+    this.utilisateurService.retirerMaPhoto().subscribe({
+      next: (user) => this.photoEnregistree(user, 'Votre photo a été retirée : vos initiales s\'affichent à la place.'),
+      error: (err) => this.photoEnErreur(err)
+    });
+  }
+
+  private photoEnregistree(user: Utilisateur, texte: string): void {
+    this.authService.mettreAJourUtilisateur(user);
+    this.photoEnCours = false;
+    this.messagePhoto = { type: 'success', texte };
+  }
+
+  private photoEnErreur(err: { error?: { message?: string } }): void {
+    this.photoEnCours = false;
+    this.messagePhoto = { type: 'danger', texte: err.error?.message ?? 'Une erreur est survenue.' };
+  }
 
   enregistrer(): void {
     if (this.form.invalid) {

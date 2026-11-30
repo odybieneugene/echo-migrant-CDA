@@ -42,6 +42,10 @@ public class SessionService {
     private final Duration dureeSession;
     private final Duration delaiGrace;
 
+    /** Préfixe des URLs de fichiers envoyés (photos de profil) : voir app.uploads.base-url. */
+    @Value("${app.uploads.base-url}")
+    private String uploadsBaseUrl;
+
     public SessionService(
         JetonRafraichissementRepository jetonRepository,
         JwtUtil jwtUtil,
@@ -151,7 +155,7 @@ public class SessionService {
             jwtUtil.extractExpiration(jetonAcces),
             jetonRafraichissement,
             finSession.atZone(ZoneId.systemDefault()).toInstant(),
-            UtilisateurDto.from(utilisateur));
+            UtilisateurDto.from(utilisateur, uploadsBaseUrl));
     }
 
     private static String genererJeton() {

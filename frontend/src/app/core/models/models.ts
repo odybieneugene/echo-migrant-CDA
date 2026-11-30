@@ -4,6 +4,8 @@ export interface Utilisateur {
   prenom: string;
   email: string;
   roles: string[];
+  /** URL de la photo de profil ; absente ou null -> avatar avec les initiales. */
+  photoUrl?: string | null;
 }
 
 /** Réponse de connexion : les jetons n'y figurent pas, ils sont dans des cookies HttpOnly illisibles par JavaScript. */
@@ -85,6 +87,7 @@ export interface Commentaire {
   articleId: number;
   utilisateurId: number;
   utilisateurNomComplet: string;
+  utilisateurPhotoUrl?: string | null;
   createdAt: string;
 }
 

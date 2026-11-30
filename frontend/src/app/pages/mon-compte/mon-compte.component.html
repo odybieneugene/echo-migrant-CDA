@@ -3,15 +3,38 @@
 
   @if (authService.currentUser(); as user) {
     <div class="card mb-4">
-      <div class="card-body">
-        <p class="mb-1"><strong>{{ user.prenom }} {{ user.nom }}</strong></p>
-        <p class="mb-1 text-muted">{{ user.email }}</p>
-        <p class="mb-0">
-          @for (role of user.roles; track role) {
-            <span class="badge bg-secondary me-1">{{ libellesRoles[role] || role }}</span>
-          }
-        </p>
+      <div class="card-body d-flex flex-wrap gap-3 align-items-center">
+        <app-avatar [prenom]="user.prenom" [nom]="user.nom" [photoUrl]="user.photoUrl" [taille]="88"></app-avatar>
+        <div style="flex: 1 1 14rem; min-width: 0;">
+          <p class="mb-1"><strong>{{ user.prenom }} {{ user.nom }}</strong></p>
+          <p class="mb-1 text-muted">{{ user.email }}</p>
+          <p class="mb-2">
+            @for (role of user.roles; track role) {
+              <span class="badge bg-secondary me-1">{{ libellesRoles[role] || role }}</span>
+            }
+          </p>
+          <div class="d-flex flex-wrap gap-2">
+            <label class="btn btn-sm btn-outline-primary mb-0" [class.disabled]="photoEnCours">
+              {{ user.photoUrl ? 'Changer ma photo' : 'Ajouter une photo' }}
+              <input type="file" class="visually-hidden" accept="image/jpeg,image/png,image/webp"
+                     [disabled]="photoEnCours" (change)="choisirPhoto($event)">
+            </label>
+            @if (user.photoUrl) {
+              <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="photoEnCours" (click)="retirerPhoto()">
+                Retirer ma photo
+              </button>
+            }
+          </div>
+          <div class="form-text">JPG, PNG ou WebP, 2 Mo maximum. Sans photo, vos initiales s'affichent.</div>
+        </div>
       </div>
+    </div>
+  }
+
+  @if (messagePhoto) {
+    <div class="alert alert-{{ messagePhoto.type }} alert-dismissible" role="alert">
+      {{ messagePhoto.texte }}
+      <button type="button" class="btn-close" aria-label="Fermer" (click)="messagePhoto = null"></button>
     </div>
   }
 

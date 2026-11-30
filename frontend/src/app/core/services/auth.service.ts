@@ -72,6 +72,15 @@ export class AuthService {
     this.http.post<void>(`${environment.apiUrl}/auth/logout`, {}).subscribe({ error: () => {} });
   }
 
+  /** Remplace l'utilisateur affiché (ex. nouvelle photo de profil), sans toucher à la session. */
+  mettreAJourUtilisateur(user: Utilisateur): void {
+    if (!this.currentUserSignal()) {
+      return;
+    }
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
+    this.currentUserSignal.set(user);
+  }
+
   hasRole(role: string): boolean {
     const user = this.currentUserSignal();
     return !!user?.roles?.some((r) => r.toLowerCase() === role.toLowerCase());

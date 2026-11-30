@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { IsActiveMatchOptions, Params, RouterLink, RouterLinkActive, Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { AvatarComponent } from '../avatar/avatar.component';
 import { ReferenceDataService } from '../../core/services/reference-data.service';
 import { NomDescription } from '../../core/models/models';
 
@@ -32,7 +33,7 @@ function normaliser(nom: string): string {
 @Component({
   selector: 'app-navbar',
   standalone: true,
-  imports: [CommonModule, RouterLink, RouterLinkActive],
+  imports: [CommonModule, RouterLink, RouterLinkActive, AvatarComponent],
   templateUrl: './navbar.component.html',
   styleUrl: './navbar.component.scss'
 })

@@ -57,7 +57,7 @@ class AuthServiceTest {
             return u;
         });
         when(sessionService.ouvrir(any(Utilisateur.class))).thenAnswer(inv -> new SessionOuverte(
-            "fake-jwt-token", Instant.now(), "fake-refresh", Instant.now(), UtilisateurDto.from(inv.getArgument(0))));
+            "fake-jwt-token", Instant.now(), "fake-refresh", Instant.now(), UtilisateurDto.from(inv.getArgument(0), "")));
 
         SessionOuverte response = authService.register(request);
 

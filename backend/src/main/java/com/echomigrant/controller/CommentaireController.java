@@ -12,6 +12,7 @@ import com.echomigrant.service.ArticleService;
 import org.springframework.security.access.AccessDeniedException;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -27,6 +28,10 @@ public class CommentaireController {
 
     private final CommentaireRepository commentaireRepository;
     private final ArticleService articleService;
+
+    /** Préfixe des URLs de fichiers envoyés (photos de profil) : voir app.uploads.base-url. */
+    @Value("${app.uploads.base-url}")
+    private String uploadsBaseUrl;
 
     // GET /api/commentaires?articleId=X -> public, si l'article est visible (pas un brouillon pour un visiteur)
     // GET /api/commentaires             -> tous les commentaires du site : réservé à l'admin (modération)
@@ -46,7 +51,7 @@ public class CommentaireController {
             }
             commentaires = commentaireRepository.findAllByOrderByCreatedAtDesc();
         }
-        return commentaires.stream().map(CommentaireDto::from).toList();
+        return commentaires.stream().map(c -> CommentaireDto.from(c, uploadsBaseUrl)).toList();
     }
 
     @PostMapping
@@ -64,7 +69,7 @@ public class CommentaireController {
         commentaire.setUtilisateur(utilisateur);
         commentaire = commentaireRepository.save(commentaire);
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(CommentaireDto.from(commentaire));
+        return ResponseEntity.status(HttpStatus.CREATED).body(CommentaireDto.from(commentaire, uploadsBaseUrl));
     }
 
     @DeleteMapping("/{id}")

@@ -9,10 +9,12 @@ import com.echomigrant.exception.ResourceNotFoundException;
 import com.echomigrant.repository.RoleRepository;
 import com.echomigrant.repository.UtilisateurRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.HashSet;
 import java.util.List;
@@ -30,15 +32,19 @@ public class UtilisateurService {
     private final UtilisateurRepository utilisateurRepository;
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
+    private final FileStorageService fileStorageService;
+
+    @Value("${app.uploads.base-url}")
+    private String uploadsBaseUrl;
 
     @Transactional(readOnly = true)
     public List<UtilisateurDto> findAll() {
-        return utilisateurRepository.findAll(Sort.by("id")).stream().map(UtilisateurDto::from).toList();
+        return utilisateurRepository.findAll(Sort.by("id")).stream().map(this::dto).toList();
     }
 
     @Transactional(readOnly = true)
     public UtilisateurDto findById(Long id) {
-        return UtilisateurDto.from(getOrThrow(id));
+        return dto(getOrThrow(id));
     }
 
     /**
@@ -60,7 +66,7 @@ public class UtilisateurService {
         utilisateur.setEmail(email);
         utilisateur.setPassword(passwordEncoder.encode(request.password()));
         utilisateur.setRoles(new HashSet<>(Set.of(role)));
-        return UtilisateurDto.from(utilisateurRepository.save(utilisateur));
+        return dto(utilisateurRepository.save(utilisateur));
     }
 
     @Transactional
@@ -83,7 +89,7 @@ public class UtilisateurService {
         }
 
         cible.setRoles(nouveauxRoles);
-        return UtilisateurDto.from(utilisateurRepository.save(cible));
+        return dto(utilisateurRepository.save(cible));
     }
 
     @Transactional
@@ -96,6 +102,36 @@ public class UtilisateurService {
             verifierQuIlResteUnAutreAdmin();
         }
         utilisateurRepository.delete(cible);
+        fileStorageService.deleteImage(cible.getPhoto());
+    }
+
+    /**
+     * Remplace la photo de profil (la sienne depuis "Mon compte", ou celle de n'importe qui pour l'admin).
+     * L'ancienne photo est supprimée du disque.
+     */
+    @Transactional
+    public UtilisateurDto changerPhoto(Long id, MultipartFile photo) {
+        Utilisateur cible = getOrThrow(id);
+        String ancienne = cible.getPhoto();
+        cible.setPhoto(fileStorageService.storePhotoProfil(photo));
+        UtilisateurDto resultat = dto(utilisateurRepository.save(cible));
+        fileStorageService.deleteImage(ancienne);
+        return resultat;
+    }
+
+    /** Retire la photo : l'avatar à initiales s'affiche à la place. */
+    @Transactional
+    public UtilisateurDto retirerPhoto(Long id) {
+        Utilisateur cible = getOrThrow(id);
+        String ancienne = cible.getPhoto();
+        cible.setPhoto(null);
+        UtilisateurDto resultat = dto(utilisateurRepository.save(cible));
+        fileStorageService.deleteImage(ancienne);
+        return resultat;
+    }
+
+    private UtilisateurDto dto(Utilisateur utilisateur) {
+        return UtilisateurDto.from(utilisateur, uploadsBaseUrl);
     }
 
     // Défense en profondeur : l'admin connecté compte déjà pour un, mais la règle reste vraie

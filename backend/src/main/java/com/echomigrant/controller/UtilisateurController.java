@@ -12,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -50,6 +51,17 @@ public class UtilisateurController {
         @AuthenticationPrincipal Utilisateur adminConnecte
     ) {
         return utilisateurService.updateRoles(id, request.roles(), adminConnecte);
+    }
+
+    // L'admin peut changer ou retirer la photo de n'importe qui (ex. photo inappropriée)
+    @PostMapping("/{id}/photo")
+    public UtilisateurDto changerPhoto(@PathVariable Long id, @RequestParam("photo") MultipartFile photo) {
+        return utilisateurService.changerPhoto(id, photo);
+    }
+
+    @DeleteMapping("/{id}/photo")
+    public UtilisateurDto retirerPhoto(@PathVariable Long id) {
+        return utilisateurService.retirerPhoto(id);
     }
 
     @DeleteMapping("/{id}")

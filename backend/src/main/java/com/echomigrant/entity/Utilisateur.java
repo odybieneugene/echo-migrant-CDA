@@ -41,6 +41,10 @@ public class Utilisateur implements UserDetails {
     @Column(nullable = false)
     private String password;
 
+    /** Photo de profil : chemin relatif sous uploads/ (ex. "avatars/xxx.webp"), null = avatar à initiales. */
+    @Column(name = "photo")
+    private String photo;
+
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(
         name = "utilisateur_role",

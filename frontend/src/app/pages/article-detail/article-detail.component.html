@@ -41,9 +41,14 @@
           }
 
           @for (commentaire of commentaires; track commentaire.id) {
-            <div class="border-bottom py-2">
-              <strong>{{ commentaire.utilisateurNomComplet }}</strong>
-              <p class="mb-0">{{ commentaire.contenu }}</p>
+            <div class="border-bottom py-2 d-flex gap-2 align-items-start">
+              <app-avatar [prenom]="commentaire.utilisateurNomComplet.split(' ')[0]"
+                          [nom]="commentaire.utilisateurNomComplet.split(' ').slice(1).join(' ')"
+                          [photoUrl]="commentaire.utilisateurPhotoUrl" [taille]="36"></app-avatar>
+              <div>
+                <strong>{{ commentaire.utilisateurNomComplet }}</strong>
+                <p class="mb-0">{{ commentaire.contenu }}</p>
+              </div>
             </div>
           }
         </section>

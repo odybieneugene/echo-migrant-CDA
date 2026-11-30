@@ -7,11 +7,12 @@ import { ArticleService } from '../../core/services/article.service';
 import { CommentaireService } from '../../core/services/commentaire.service';
 import { AuthService } from '../../core/services/auth.service';
 import { SeeAlsoComponent } from '../../components/see-also/see-also.component';
+import { AvatarComponent } from '../../components/avatar/avatar.component';
 
 @Component({
   selector: 'app-article-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, SeeAlsoComponent],
+  imports: [CommonModule, FormsModule, SeeAlsoComponent, AvatarComponent],
   templateUrl: './article-detail.component.html'
 })
 export class ArticleDetailComponent implements OnInit {

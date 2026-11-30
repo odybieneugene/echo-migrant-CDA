@@ -14,6 +14,7 @@ import com.echomigrant.service.SessionService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -34,6 +35,10 @@ public class AuthController {
     private final AuthService authService;
     private final SessionService sessionService;
     private final SessionCookie sessionCookie;
+
+    /** Préfixe des URLs de fichiers envoyés (photos de profil) : voir app.uploads.base-url. */
+    @Value("${app.uploads.base-url}")
+    private String uploadsBaseUrl;
 
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
@@ -84,7 +89,7 @@ public class AuthController {
     @GetMapping("/me")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<UtilisateurDto> me(@AuthenticationPrincipal Utilisateur utilisateur) {
-        return ResponseEntity.ok(UtilisateurDto.from(utilisateur));
+        return ResponseEntity.ok(UtilisateurDto.from(utilisateur, uploadsBaseUrl));
     }
 
     /**

@@ -80,10 +80,15 @@
         @for (utilisateur of utilisateurs; track utilisateur.id) {
           <tr>
             <td>
-              {{ utilisateur.prenom }} {{ utilisateur.nom }}
-              @if (estMoi(utilisateur)) { <span class="badge bg-info ms-1">vous</span> }
-              <!-- Sur téléphone, l'email passe sous le nom (colonne Email masquée) -->
-              <div class="d-md-none small text-muted text-break">{{ utilisateur.email }}</div>
+              <div class="d-flex align-items-center gap-2">
+                <app-avatar [prenom]="utilisateur.prenom" [nom]="utilisateur.nom" [photoUrl]="utilisateur.photoUrl" [taille]="36"></app-avatar>
+                <div>
+                  {{ utilisateur.prenom }} {{ utilisateur.nom }}
+                  @if (estMoi(utilisateur)) { <span class="badge bg-info ms-1">vous</span> }
+                  <!-- Sur téléphone, l'email passe sous le nom (colonne Email masquée) -->
+                  <div class="d-md-none small text-muted text-break">{{ utilisateur.email }}</div>
+                </div>
+              </div>
             </td>
             <td class="d-none d-md-table-cell">{{ utilisateur.email }}</td>
             <td>
@@ -97,9 +102,19 @@
                 }
               </select>
             </td>
-            <td class="text-end">
+            <td class="text-end text-nowrap">
+              <label class="btn btn-sm btn-outline-secondary mb-0"
+                     [attr.aria-label]="'Changer la photo de ' + utilisateur.prenom + ' ' + utilisateur.nom">
+                Photo
+                <input type="file" class="visually-hidden" accept="image/jpeg,image/png,image/webp"
+                       (change)="choisirPhoto(utilisateur, $event)">
+              </label>
+              @if (utilisateur.photoUrl) {
+                <button class="btn btn-sm btn-outline-secondary ms-1" type="button" (click)="retirerPhoto(utilisateur)"
+                        [attr.aria-label]="'Retirer la photo de ' + utilisateur.prenom + ' ' + utilisateur.nom">Retirer la photo</button>
+              }
               @if (!estMoi(utilisateur)) {
-                <button class="btn btn-sm btn-outline-danger" (click)="supprimer(utilisateur)">Supprimer</button>
+                <button class="btn btn-sm btn-outline-danger ms-1" (click)="supprimer(utilisateur)">Supprimer</button>
               }
             </td>
           </tr>
