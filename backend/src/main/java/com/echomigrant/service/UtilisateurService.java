@@ -1,5 +1,6 @@
 package com.echomigrant.service;
 
+import com.echomigrant.dto.CreationUtilisateurRequest;
 import com.echomigrant.dto.UtilisateurDto;
 import com.echomigrant.entity.Role;
 import com.echomigrant.entity.Utilisateur;
@@ -9,6 +10,7 @@ import com.echomigrant.repository.RoleRepository;
 import com.echomigrant.repository.UtilisateurRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +29,7 @@ public class UtilisateurService {
 
     private final UtilisateurRepository utilisateurRepository;
     private final RoleRepository roleRepository;
+    private final PasswordEncoder passwordEncoder;
 
     @Transactional(readOnly = true)
     public List<UtilisateurDto> findAll() {
@@ -36,6 +39,28 @@ public class UtilisateurService {
     @Transactional(readOnly = true)
     public UtilisateurDto findById(Long id) {
         return UtilisateurDto.from(getOrThrow(id));
+    }
+
+    /**
+     * Crée le compte de quelqu'un d'autre (sans inscription de sa part), avec le rôle choisi par l'admin
+     * et un mot de passe de départ, haché comme à l'inscription.
+     */
+    @Transactional
+    public UtilisateurDto create(CreationUtilisateurRequest request) {
+        String email = request.email().trim();
+        if (utilisateurRepository.existsByEmail(email)) {
+            throw new BadRequestException("Un compte existe déjà avec cet email");
+        }
+        Role role = roleRepository.findByNomIgnoreCase(request.role().trim())
+            .orElseThrow(() -> new BadRequestException("Rôle inconnu : " + request.role()));
+
+        Utilisateur utilisateur = new Utilisateur();
+        utilisateur.setNom(request.nom().trim());
+        utilisateur.setPrenom(request.prenom().trim());
+        utilisateur.setEmail(email);
+        utilisateur.setPassword(passwordEncoder.encode(request.password()));
+        utilisateur.setRoles(new HashSet<>(Set.of(role)));
+        return UtilisateurDto.from(utilisateurRepository.save(utilisateur));
     }
 
     @Transactional

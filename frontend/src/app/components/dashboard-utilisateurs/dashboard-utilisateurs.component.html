@@ -5,10 +5,63 @@
   </div>
 }
 
-<p class="text-muted small">
-  L'inscription sur le site donne le rôle <strong>Lecteur</strong>. Seul un administrateur peut attribuer
-  les rôles éditoriaux (Rédacteur, Journaliste) ou Administrateur.
-</p>
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <p class="text-muted small mb-0">
+    L'inscription sur le site donne le rôle <strong>Lecteur</strong>. Seul un administrateur peut attribuer
+    les rôles éditoriaux (Rédacteur, Journaliste) ou Administrateur.
+  </p>
+  @if (!formulaireOuvert) {
+    <button type="button" class="btn btn-primary btn-sm" (click)="ouvrirFormulaire()">+ Ajouter une personne</button>
+  }
+</div>
+
+@if (formulaireOuvert) {
+  <form class="card card-body mb-4" [formGroup]="nouveauCompte" (ngSubmit)="creerCompte()" novalidate>
+    <h2 class="h5 mb-3">Ajouter une personne</h2>
+    <div class="row g-3">
+      <div class="col-sm-6">
+        <label class="form-label" for="nc-prenom">Prénom</label>
+        <input id="nc-prenom" class="form-control" formControlName="prenom" autocomplete="off"
+               [class.is-invalid]="nouveauCompte.controls.prenom.touched && nouveauCompte.controls.prenom.invalid">
+        <div class="invalid-feedback">Le prénom est obligatoire.</div>
+      </div>
+      <div class="col-sm-6">
+        <label class="form-label" for="nc-nom">Nom</label>
+        <input id="nc-nom" class="form-control" formControlName="nom" autocomplete="off"
+               [class.is-invalid]="nouveauCompte.controls.nom.touched && nouveauCompte.controls.nom.invalid">
+        <div class="invalid-feedback">Le nom est obligatoire.</div>
+      </div>
+      <div class="col-sm-6">
+        <label class="form-label" for="nc-email">Email</label>
+        <input id="nc-email" type="email" class="form-control" formControlName="email" autocomplete="off"
+               [class.is-invalid]="nouveauCompte.controls.email.touched && nouveauCompte.controls.email.invalid">
+        <div class="invalid-feedback">Email invalide.</div>
+      </div>
+      <div class="col-sm-6">
+        <label class="form-label" for="nc-role">Rôle</label>
+        <select id="nc-role" class="form-select" formControlName="role">
+          @for (role of roles; track role.nom) {
+            <option [value]="role.nom">{{ role.libelle }}</option>
+          }
+        </select>
+      </div>
+      <div class="col-12">
+        <label class="form-label" for="nc-password">Mot de passe de départ</label>
+        <input id="nc-password" type="text" class="form-control" formControlName="password"
+               autocomplete="new-password" spellcheck="false" aria-describedby="nc-password-aide"
+               [class.is-invalid]="nouveauCompte.controls.password.touched && nouveauCompte.controls.password.invalid">
+        <div id="nc-password-aide" class="form-text">
+          12 caractères minimum. Transmettez-le à la personne : elle pourra le changer dans « Mon compte ».
+        </div>
+        <div class="invalid-feedback">Au moins 12 caractères.</div>
+      </div>
+    </div>
+    <div class="d-flex gap-2 mt-3">
+      <button type="submit" class="btn btn-primary" [disabled]="enregistrement">Créer le compte</button>
+      <button type="button" class="btn btn-outline-secondary" (click)="formulaireOuvert = false">Annuler</button>
+    </div>
+  </form>
+}
 
 @if (loading) {
   <div class="text-center py-5"><div class="spinner-border" role="status"></div></div>

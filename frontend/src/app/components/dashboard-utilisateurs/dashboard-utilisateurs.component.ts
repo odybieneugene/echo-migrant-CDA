@@ -1,6 +1,7 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Utilisateur } from '../../core/models/models';
 import { UtilisateurService } from '../../core/services/utilisateur.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -14,13 +15,14 @@ export const ROLES = [
 ];
 
 /**
- * Onglet "Utilisateurs" du dashboard (admin) : attribuer un rôle, supprimer un compte.
+ * Onglet "Utilisateurs" du dashboard (admin) : créer le compte de quelqu'un (sans qu'il ait à s'inscrire),
+ * attribuer un rôle, supprimer un compte.
  * Un compte = un rôle dans cette interface (l'API accepte plusieurs rôles).
  */
 @Component({
   selector: 'app-dashboard-utilisateurs',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, ReactiveFormsModule],
   templateUrl: './dashboard-utilisateurs.component.html'
 })
 export class DashboardUtilisateursComponent implements OnInit {
@@ -28,6 +30,19 @@ export class DashboardUtilisateursComponent implements OnInit {
   utilisateurs: Utilisateur[] = [];
   loading = true;
   message: { type: 'success' | 'danger'; texte: string } | null = null;
+
+  /** Formulaire "Ajouter une personne" (masqué tant qu'on ne clique pas sur le bouton). */
+  formulaireOuvert = false;
+  enregistrement = false;
+  private fb = inject(FormBuilder);
+  readonly nouveauCompte = this.fb.nonNullable.group({
+    prenom: ['', Validators.required],
+    nom: ['', Validators.required],
+    // Email vérifié sans ses espaces : un email copié-collé avec un espace final reste accepté (il est nettoyé à l'envoi)
+    email: ['', [Validators.required, (c: AbstractControl) => Validators.email({ value: String(c.value ?? '').trim() } as AbstractControl)]],
+    role: ['redacteur', Validators.required],
+    password: ['', [Validators.required, Validators.minLength(12)]]
+  });
 
   constructor(private utilisateurService: UtilisateurService, private authService: AuthService) {}
 
@@ -68,6 +83,39 @@ export class DashboardUtilisateursComponent implements OnInit {
       error: (err) => {
         this.afficherErreur(err);
         this.charger(); // remet la liste déroulante sur la valeur réelle
+      }
+    });
+  }
+
+  ouvrirFormulaire(): void {
+    this.nouveauCompte.reset();
+    this.formulaireOuvert = true;
+    this.message = null;
+  }
+
+  creerCompte(): void {
+    if (this.nouveauCompte.invalid) {
+      this.nouveauCompte.markAllAsTouched();
+      return;
+    }
+    const valeurs = this.nouveauCompte.getRawValue();
+    const payload = { ...valeurs, prenom: valeurs.prenom.trim(), nom: valeurs.nom.trim(), email: valeurs.email.trim() };
+    this.enregistrement = true;
+    this.utilisateurService.create(payload).subscribe({
+      next: (cree) => {
+        this.enregistrement = false;
+        this.formulaireOuvert = false;
+        this.utilisateurs = [...this.utilisateurs, cree];
+        const libelle = ROLES.find((r) => r.nom === payload.role)?.libelle ?? payload.role;
+        this.message = {
+          type: 'success',
+          texte: `Compte de ${cree.prenom} ${cree.nom} créé (${libelle}). Transmettez-lui son email et son mot de passe : `
+            + 'il pourra le changer dans « Mon compte ».'
+        };
+      },
+      error: (err) => {
+        this.enregistrement = false;
+        this.afficherErreur(err);
       }
     });
   }

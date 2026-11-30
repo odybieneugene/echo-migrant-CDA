@@ -1,11 +1,13 @@
 package com.echomigrant.controller;
 
+import com.echomigrant.dto.CreationUtilisateurRequest;
 import com.echomigrant.dto.RolesRequest;
 import com.echomigrant.dto.UtilisateurDto;
 import com.echomigrant.entity.Utilisateur;
 import com.echomigrant.service.UtilisateurService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -13,8 +15,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-// La création de compte passe par POST /api/auth/register (rôle lecteur, mot de passe haché, JWT).
-// Ce contrôleur est l'administration des comptes : consultation, attribution des rôles, suppression.
+// Inscription publique : POST /api/auth/register (toujours le rôle lecteur).
+// Ce contrôleur est l'administration des comptes : consultation, création d'un compte pour quelqu'un
+// (rôle choisi par l'admin), attribution des rôles, suppression.
 @RestController
 @RequestMapping("/api/utilisateurs")
 @RequiredArgsConstructor
@@ -31,6 +34,12 @@ public class UtilisateurController {
     @GetMapping("/{id}")
     public UtilisateurDto show(@PathVariable Long id) {
         return utilisateurService.findById(id);
+    }
+
+    // POST /api/utilisateurs -> crée le compte d'une personne, qui n'a pas à s'inscrire elle-même
+    @PostMapping
+    public ResponseEntity<UtilisateurDto> store(@Valid @RequestBody CreationUtilisateurRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(utilisateurService.create(request));
     }
 
     // PUT /api/utilisateurs/{id}/roles  {"roles": ["journaliste"]} -> remplace les rôles de l'utilisateur
