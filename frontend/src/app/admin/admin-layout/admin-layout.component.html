@@ -1,0 +1,107 @@
+<a class="adm-evitement" href="#adm-contenu">Aller au contenu</a>
+
+<header class="adm-barre">
+  <button type="button" class="adm-barre-bouton adm-burger" (click)="menuOuvert = !menuOuvert"
+          [attr.aria-expanded]="menuOuvert" aria-controls="adm-menu" aria-label="Menu d'administration">
+    <app-admin-icone nom="menu"></app-admin-icone>
+  </button>
+
+  <a class="adm-barre-bouton" routerLink="/" title="Voir le site">
+    <img src="img/logo-main.png" alt="" width="14" height="18">
+    <span>Echo Migrant</span>
+  </a>
+
+  <div class="adm-deroulant">
+    <button type="button" class="adm-barre-bouton" data-menu="creer" (click)="basculer('creer')"
+            [attr.aria-expanded]="deroulant === 'creer'" aria-haspopup="true">
+      <app-admin-icone nom="plus" [taille]="18"></app-admin-icone>
+      <span class="adm-texte-large">Créer</span>
+    </button>
+    @if (deroulant === 'creer') {
+      <ul class="adm-panneau">
+        <li><a routerLink="/dashboard/articles/nouveau">Article</a></li>
+        @if (estAdmin) {
+          <li><a routerLink="/dashboard/utilisateurs" [queryParams]="{ ajouter: 1 }">Utilisateur</a></li>
+        }
+      </ul>
+    }
+  </div>
+
+  @if (authService.currentUser(); as user) {
+    <div class="adm-deroulant ms-auto">
+      <button type="button" class="adm-barre-bouton" data-menu="profil" (click)="basculer('profil')"
+              [attr.aria-expanded]="deroulant === 'profil'" aria-haspopup="true"
+              [attr.aria-label]="'Mon profil : ' + user.prenom + ' ' + user.nom">
+        <span class="adm-texte-large">Bonjour, {{ user.prenom }} {{ user.nom }}</span>
+        <app-avatar [prenom]="user.prenom" [nom]="user.nom" [photoUrl]="user.photoUrl" [taille]="22"></app-avatar>
+      </button>
+      @if (deroulant === 'profil') {
+        <div class="adm-panneau adm-panneau-profil">
+          <app-avatar [prenom]="user.prenom" [nom]="user.nom" [photoUrl]="user.photoUrl" [taille]="64"></app-avatar>
+          <div class="adm-profil-texte">
+            <strong>{{ user.prenom }} {{ user.nom }}</strong>
+            <span class="adm-profil-detail">{{ user.email }}</span>
+            <span class="adm-profil-detail">{{ libelleRole }}</span>
+            <a routerLink="/dashboard/profil">Modifier le profil</a>
+            <button type="button" class="adm-lien-bouton" (click)="deconnexion()">Se déconnecter</button>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</header>
+
+<div class="adm-corps">
+  @if (menuOuvert) {
+    <div class="adm-voile" (click)="menuOuvert = false" aria-hidden="true"></div>
+  }
+
+  <nav id="adm-menu" class="adm-menu" [class.ouvert]="menuOuvert" aria-label="Administration">
+    <ul>
+      <li>
+        <a routerLink="/dashboard" routerLinkActive="actif" [routerLinkActiveOptions]="{ exact: true }">
+          <app-admin-icone nom="accueil"></app-admin-icone> Tableau de bord
+        </a>
+      </li>
+      <li [class.deplie]="dansRubrique('/dashboard/articles')">
+        <a routerLink="/dashboard/articles" routerLinkActive="actif">
+          <app-admin-icone nom="articles"></app-admin-icone> Articles
+        </a>
+        <ul class="adm-sous-menu">
+          <li><a routerLink="/dashboard/articles" routerLinkActive="courant" [routerLinkActiveOptions]="{ exact: true }">Tous les articles</a></li>
+          <li><a routerLink="/dashboard/articles/nouveau" routerLinkActive="courant">Ajouter</a></li>
+        </ul>
+      </li>
+      @if (estAdmin) {
+        <li [class.deplie]="dansRubrique('/dashboard/utilisateurs')">
+          <a routerLink="/dashboard/utilisateurs" routerLinkActive="actif">
+            <app-admin-icone nom="utilisateurs"></app-admin-icone> Utilisateurs
+          </a>
+          <ul class="adm-sous-menu">
+            <li><a routerLink="/dashboard/utilisateurs">Tous les utilisateurs</a></li>
+            <li><a routerLink="/dashboard/utilisateurs" [queryParams]="{ ajouter: 1 }">Ajouter</a></li>
+          </ul>
+        </li>
+        <li>
+          <a routerLink="/dashboard/newsletter" routerLinkActive="actif">
+            <app-admin-icone nom="newsletter"></app-admin-icone> Newsletter
+          </a>
+        </li>
+      }
+      <li>
+        <a routerLink="/dashboard/profil" routerLinkActive="actif">
+          <app-admin-icone nom="profil"></app-admin-icone> Profil
+        </a>
+      </li>
+      <li class="adm-menu-separe">
+        <a routerLink="/">
+          <app-admin-icone nom="site"></app-admin-icone> Voir le site
+        </a>
+      </li>
+    </ul>
+  </nav>
+
+  <main id="adm-contenu" class="adm-contenu" tabindex="-1">
+    <router-outlet></router-outlet>
+  </main>
+</div>

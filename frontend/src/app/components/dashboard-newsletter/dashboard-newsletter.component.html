@@ -1,3 +1,5 @@
+<h1 class="h2 mb-3">Newsletter</h1>
+
 @if (erreur) {
   <div class="alert alert-danger">{{ erreur }}</div>
 }
@@ -6,8 +8,8 @@
   <div class="text-center py-5"><div class="spinner-border" role="status"></div></div>
 } @else {
   <p class="text-muted small">{{ inscriptions.length }} inscrit(s) à la newsletter (formulaire de la page d'accueil).</p>
-  <div class="table-responsive">
-    <table class="table align-middle">
+  <div class="table-responsive bg-white border">
+    <table class="table align-middle mb-0">
       <thead>
         <tr><th>Email</th><th>Inscrit le</th><th></th></tr>
       </thead>

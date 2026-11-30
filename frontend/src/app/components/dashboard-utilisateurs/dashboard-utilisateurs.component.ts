@@ -2,6 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { Utilisateur } from '../../core/models/models';
 import { UtilisateurService } from '../../core/services/utilisateur.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -37,6 +38,8 @@ export class DashboardUtilisateursComponent implements OnInit {
   formulaireOuvert = false;
   enregistrement = false;
   private fb = inject(FormBuilder);
+  /** Absent dans les tests du composant seul. */
+  private route = inject(ActivatedRoute, { optional: true });
   readonly nouveauCompte = this.fb.nonNullable.group({
     prenom: ['', Validators.required],
     nom: ['', Validators.required],
@@ -50,6 +53,14 @@ export class DashboardUtilisateursComponent implements OnInit {
 
   ngOnInit(): void {
     this.charger();
+    // « + Créer > Utilisateur » ou « Utilisateurs > Ajouter » : formulaire ouvert d'emblée
+    this.route?.queryParamMap.subscribe((params) => {
+      if (params.get('ajouter')) {
+        this.ouvrirFormulaire();
+      } else {
+        this.formulaireOuvert = false;
+      }
+    });
   }
 
   charger(): void {
