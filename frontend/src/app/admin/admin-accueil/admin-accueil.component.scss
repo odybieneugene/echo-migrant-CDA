@@ -1,0 +1,77 @@
+// Blocs du tableau de bord, comme les « boîtes » de WordPress : fond blanc, bordure grise, titre en tête.
+.adm-bienvenue {
+  background: #fff;
+  border: 1px solid #c3c4c7;
+  padding: 20px;
+  margin-bottom: 20px;
+  h2 { font-size: 1.5rem; margin-bottom: 4px; }
+  p { color: #50575e; }
+}
+
+.adm-colonnes {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  align-items: start;
+  @media (min-width: 992px) { grid-template-columns: 1fr 1fr; }
+}
+
+.adm-colonne { display: grid; gap: 20px; min-width: 0; }
+
+.adm-bloc {
+  background: #fff;
+  border: 1px solid #c3c4c7;
+  padding: 0 14px 14px;
+}
+
+.adm-bloc-titre {
+  font-size: 1.05rem;
+  margin: 0 -14px 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid #dcdcde;
+}
+
+.adm-sous-titre {
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #50575e;
+  margin: 8px 0;
+}
+
+.adm-chiffres {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 6px 16px;
+  a { text-decoration: none; }
+  a:hover strong, a:focus-visible strong { color: var(--em-rose-fonce); }
+  strong { font-size: 1.15rem; }
+}
+
+.adm-liste {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  li { padding: 5px 0; border-bottom: 1px solid #f0f0f1; }
+  li:last-child { border-bottom: 0; }
+}
+
+.adm-date { color: #646970; font-size: 0.85rem; margin-right: 8px; white-space: nowrap; }
+a + .adm-date { margin: 0 0 0 8px; }
+
+.adm-commentaires li { display: flex; gap: 10px; align-items: flex-start; }
+.adm-commentaire-texte { min-width: 0; }
+.adm-extrait {
+  margin: 2px 0 0;
+  color: #3c434a;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}

@@ -14,6 +14,11 @@ export class CommentaireService {
     return this.http.get<Commentaire[]>(this.baseUrl, { params: { articleId: String(articleId) } });
   }
 
+  /** Tous les commentaires, du plus récent au plus ancien (admin uniquement). */
+  getAll(): Observable<Commentaire[]> {
+    return this.http.get<Commentaire[]>(this.baseUrl);
+  }
+
   create(articleId: number, contenu: string): Observable<Commentaire> {
     return this.http.post<Commentaire>(this.baseUrl, { articleId, contenu });
   }

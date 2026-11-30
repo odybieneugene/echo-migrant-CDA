@@ -1,0 +1,140 @@
+<h1 class="h2 mb-3">Tableau de bord</h1>
+
+@if (chargement) {
+  <div class="text-center py-5"><div class="spinner-border" role="status"><span class="visually-hidden">Chargement</span></div></div>
+} @else if (erreur) {
+  <div class="alert alert-danger">{{ erreur }}</div>
+} @else {
+  <section class="adm-bienvenue" aria-labelledby="titre-bienvenue">
+    <h2 id="titre-bienvenue">Bienvenue, {{ authService.currentUser()?.prenom }} !</h2>
+    <p>Voici où en est Echo Migrant aujourd'hui.</p>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-primary" routerLink="/dashboard/articles/nouveau">Écrire un article</a>
+      <a class="btn btn-outline-secondary" routerLink="/dashboard/articles">Voir tous les articles</a>
+      <a class="btn btn-outline-secondary" routerLink="/">Voir le site</a>
+    </div>
+  </section>
+
+  <div class="adm-colonnes">
+    <div class="adm-colonne">
+      <!-- D'un coup d'œil -->
+      <section class="adm-bloc" aria-labelledby="titre-coup-oeil">
+        <h2 id="titre-coup-oeil" class="adm-bloc-titre">D'un coup d'œil</h2>
+        <ul class="adm-chiffres">
+          <li>
+            <a routerLink="/dashboard/articles" [queryParams]="{ statut: 'publie' }">
+              <strong>{{ compteurs.publie }}</strong> {{ compteurs.publie > 1 ? 'articles publiés' : 'article publié' }}
+            </a>
+          </li>
+          <li>
+            <a routerLink="/dashboard/articles" [queryParams]="{ statut: 'brouillon' }">
+              <strong>{{ compteurs.brouillon }}</strong> {{ compteurs.brouillon > 1 ? 'brouillons' : 'brouillon' }}
+            </a>
+          </li>
+          <li>
+            <a routerLink="/dashboard/articles" [queryParams]="{ statut: 'archive' }">
+              <strong>{{ compteurs.archive }}</strong> {{ compteurs.archive > 1 ? 'articles archivés' : 'article archivé' }}
+            </a>
+          </li>
+          @if (commentaires !== null) {
+            <li>
+              <a routerLink="/dashboard/commentaires">
+                <strong>{{ commentaires.length }}</strong> {{ commentaires.length > 1 ? 'commentaires' : 'commentaire' }}
+              </a>
+            </li>
+          }
+          @if (nbUtilisateurs !== null) {
+            <li>
+              <a routerLink="/dashboard/utilisateurs">
+                <strong>{{ nbUtilisateurs }}</strong> {{ nbUtilisateurs > 1 ? 'comptes' : 'compte' }}
+              </a>
+            </li>
+          }
+          @if (nbAbonnes !== null) {
+            <li>
+              <a routerLink="/dashboard/newsletter">
+                <strong>{{ nbAbonnes }}</strong> {{ nbAbonnes > 1 ? 'inscrits à la newsletter' : 'inscrit à la newsletter' }}
+              </a>
+            </li>
+          }
+        </ul>
+      </section>
+
+      <!-- Activité -->
+      <section class="adm-bloc" aria-labelledby="titre-activite">
+        <h2 id="titre-activite" class="adm-bloc-titre">Activité</h2>
+
+        <h3 class="adm-sous-titre">Publiés récemment</h3>
+        <ul class="adm-liste">
+          @for (article of publiesRecents; track article.id) {
+            <li>
+              <span class="adm-date">{{ (article.updatedAt || article.createdAt) | date:'d MMM, HH:mm':'':'fr-FR' }}</span>
+              <a [routerLink]="['/actualites', article.id]">{{ article.titre }}</a>
+            </li>
+          } @empty {
+            <li class="text-muted">Aucun article publié.</li>
+          }
+        </ul>
+
+        @if (commentaires !== null) {
+          <h3 class="adm-sous-titre">Commentaires récents</h3>
+          <ul class="adm-liste adm-commentaires">
+            @for (commentaire of commentaires.slice(0, 5); track commentaire.id) {
+              <li>
+                <app-avatar [prenom]="prenom(commentaire.utilisateurNomComplet)" [nom]="nom(commentaire.utilisateurNomComplet)"
+                            [photoUrl]="commentaire.utilisateurPhotoUrl" [taille]="36"></app-avatar>
+                <div class="adm-commentaire-texte">
+                  <div>
+                    <strong>{{ commentaire.utilisateurNomComplet }}</strong> sur
+                    <a [routerLink]="['/actualites', commentaire.articleId]">{{ titreArticle(commentaire.articleId) }}</a>
+                  </div>
+                  <p class="adm-extrait">{{ commentaire.contenu }}</p>
+                </div>
+              </li>
+            } @empty {
+              <li class="text-muted">Aucun commentaire.</li>
+            }
+          </ul>
+        }
+      </section>
+    </div>
+
+    <div class="adm-colonne">
+      <!-- Brouillon rapide -->
+      <section class="adm-bloc" aria-labelledby="titre-brouillon">
+        <h2 id="titre-brouillon" class="adm-bloc-titre">Brouillon rapide</h2>
+
+        @if (messageBrouillon) {
+          <div class="alert alert-{{ messageBrouillon.type }} py-2" role="status">{{ messageBrouillon.texte }}</div>
+        }
+
+        <form [formGroup]="brouillonRapide" (ngSubmit)="enregistrerBrouillon()" novalidate>
+          <div class="mb-2">
+            <label class="form-label" for="br-titre">Titre</label>
+            <input id="br-titre" class="form-control" formControlName="titre" autocomplete="off"
+                   [class.is-invalid]="brouillonRapide.controls.titre.touched && brouillonRapide.controls.titre.invalid">
+            <div class="invalid-feedback">Le titre est obligatoire.</div>
+          </div>
+          <div class="mb-2">
+            <label class="form-label" for="br-contenu">Contenu</label>
+            <textarea id="br-contenu" class="form-control" rows="4" formControlName="contenu"
+                      placeholder="Qu'avez-vous en tête ?"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary" [disabled]="enregistrement">Enregistrer le brouillon</button>
+        </form>
+
+        <h3 class="adm-sous-titre mt-3">Vos brouillons récents</h3>
+        <ul class="adm-liste">
+          @for (article of mesBrouillons; track article.id) {
+            <li>
+              <a [routerLink]="['/dashboard/articles', article.id]">{{ article.titre }}</a>
+              <span class="adm-date">{{ (article.updatedAt || article.createdAt) | date:'d MMMM y':'':'fr-FR' }}</span>
+            </li>
+          } @empty {
+            <li class="text-muted">Aucun brouillon en cours.</li>
+          }
+        </ul>
+      </section>
+    </div>
+  </div>
+}
