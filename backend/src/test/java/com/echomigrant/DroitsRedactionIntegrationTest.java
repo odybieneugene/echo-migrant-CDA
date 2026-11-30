@@ -94,7 +94,44 @@ class DroitsRedactionIntegrationTest {
             .andExpect(jsonPath("$.statut.nom").value("brouillon"));
     }
 
+    @Test
+    void changerSeulementLeStatut_memesDroitsQueLaModification() throws Exception {
+        String admin = connecter("admin@echomigrant.local", "ChangeMoi123!");
+        String redacteurA = compteAvecRole(admin, "redacteur");
+        String redacteurB = compteAvecRole(admin, "redacteur");
+        String lecteur = compteAvecRole(admin, "lecteur");
+        Long id = creerArticle(redacteurA, "Article à publier");
+
+        // Son auteur le publie : le statut change, le reste de l'article est intact
+        changerStatut(redacteurA, id, "publie")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.statut.nom").value("publie"))
+            .andExpect(jsonPath("$.titre").value("Article à publier"))
+            .andExpect(jsonPath("$.contenu").value("Contenu"));
+
+        // Un collègue rédacteur, non ; un lecteur, non plus ; le journaliste, oui
+        changerStatut(redacteurB, id, "archive")
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.message").value("Un rédacteur ne peut modifier que ses propres articles"));
+        changerStatut(lecteur, id, "archive").andExpect(status().isForbidden());
+        changerStatut(compteAvecRole(admin, "journaliste"), id, "archive")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.statut.nom").value("archive"));
+
+        changerStatut(admin, id, "supprime")
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("Statut inconnu : supprime"));
+        changerStatut(admin, id, " ").andExpect(status().isBadRequest());
+    }
+
     // ---- utilitaires ----
+
+    private ResultActions changerStatut(String jeton, Long id, String statut) throws Exception {
+        return mockMvc.perform(patch("/api/articles/" + id + "/statut")
+            .header("Authorization", "Bearer " + jeton)
+            .contentType("application/json")
+            .content(objectMapper.writeValueAsString(Map.of("statut", statut))));
+    }
 
     /** Inscrit un compte (lecteur), lui donne le rôle demandé via l'admin, puis renvoie son jeton. */
     private String compteAvecRole(String jetonAdmin, String role) throws Exception {

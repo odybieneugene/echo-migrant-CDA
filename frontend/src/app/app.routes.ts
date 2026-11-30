@@ -11,6 +11,7 @@ import { AdminLayoutComponent } from './admin/admin-layout/admin-layout.componen
 import { AdminAccueilComponent } from './admin/admin-accueil/admin-accueil.component';
 import { AdminArticlesComponent } from './admin/admin-articles/admin-articles.component';
 import { AdminArticleEditionComponent } from './admin/admin-article-edition/admin-article-edition.component';
+import { AdminCommentairesComponent } from './admin/admin-commentaires/admin-commentaires.component';
 import { DashboardUtilisateursComponent } from './components/dashboard-utilisateurs/dashboard-utilisateurs.component';
 import { DashboardNewsletterComponent } from './components/dashboard-newsletter/dashboard-newsletter.component';
 
@@ -29,6 +30,7 @@ export const routes: Routes = [
       { path: 'articles', component: AdminArticlesComponent, title: 'Articles · Echo Migrant' },
       { path: 'articles/nouveau', component: AdminArticleEditionComponent, title: 'Ajouter un article · Echo Migrant' },
       { path: 'articles/:id', component: AdminArticleEditionComponent, title: "Modifier l'article · Echo Migrant" },
+      { path: 'commentaires', component: AdminCommentairesComponent, canActivate: [adminGuard], title: 'Commentaires · Echo Migrant' },
       { path: 'utilisateurs', component: DashboardUtilisateursComponent, canActivate: [adminGuard], title: 'Utilisateurs · Echo Migrant' },
       { path: 'newsletter', component: DashboardNewsletterComponent, canActivate: [adminGuard], title: 'Newsletter · Echo Migrant' },
       { path: 'profil', component: MonCompteComponent, title: 'Profil · Echo Migrant' },

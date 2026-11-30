@@ -3,6 +3,7 @@ package com.echomigrant.service;
 import com.echomigrant.dto.ArticleRequest;
 import com.echomigrant.dto.ArticleResponse;
 import com.echomigrant.dto.PageResponse;
+import com.echomigrant.exception.BadRequestException;
 import com.echomigrant.entity.*;
 import com.echomigrant.exception.ResourceNotFoundException;
 import com.echomigrant.repository.*;
@@ -148,6 +149,20 @@ public class ArticleService {
             retirerVedetteDesAutres(id);
         }
 
+        return ArticleResponse.from(articleRepository.save(article), uploadsBaseUrl);
+    }
+
+    /**
+     * Change seulement le statut (actions groupées du dashboard : publier, passer en brouillon, archiver),
+     * sans renvoyer tout l'article : le reste (contenu, tags, vedette, image) n'est pas touché.
+     * Mêmes droits que la modification complète.
+     */
+    @Transactional
+    public ArticleResponse changerStatut(Long id, String nomStatut, Utilisateur utilisateurConnecte) {
+        Article article = getOrThrow(id);
+        verifierDroitDeModification(article, utilisateurConnecte);
+        article.setStatut(statutRepository.findByNomIgnoreCase(nomStatut.trim())
+            .orElseThrow(() -> new BadRequestException("Statut inconnu : " + nomStatut)));
         return ArticleResponse.from(articleRepository.save(article), uploadsBaseUrl);
     }
 

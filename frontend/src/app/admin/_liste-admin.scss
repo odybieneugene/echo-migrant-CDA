@@ -1,0 +1,72 @@
+// Listes de l'administration façon WordPress (articles, commentaires) : vues, outils, actions sous le titre.
+
+.adm-vues {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 0;
+  margin: 0 0 10px;
+  padding: 0;
+
+  li + li::before { content: '|'; color: #a7aaad; margin: 0 8px; }
+  a { text-decoration: none; color: #2c3338; }
+  a span { color: #50575e; }
+  a.actif { font-weight: 700; color: #000; }
+  a:hover, a:focus-visible { color: var(--em-rose-fonce); }
+}
+
+.adm-outils {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+
+  .form-select-sm { width: auto; }
+  input[type="search"] { min-width: 0; width: 220px; max-width: 100%; }
+}
+
+.adm-table {
+  .adm-case { width: 2.5rem; }
+  .adm-etat { font-weight: 600; color: #50575e; }
+  .adm-date { font-size: 0.875rem; color: #3c434a; span { display: block; } }
+  td { vertical-align: top; }
+}
+
+// Actions sous le titre : masquées hors survol sur grand écran (comme WordPress),
+// mais toujours présentes au clavier (focus-within) et sur écran tactile.
+.adm-actions-ligne {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  font-size: 0.85rem;
+  margin-top: 4px;
+
+  > * + *::before { content: '|'; color: #a7aaad; margin-right: 4px; }
+  a, .adm-lien { text-decoration: none; color: #1d4f91; }
+  a:hover, .adm-lien:hover { text-decoration: underline; }
+}
+
+@media (hover: hover) and (min-width: 782px) {
+  .adm-actions-ligne { visibility: hidden; }
+  tr:hover .adm-actions-ligne,
+  tr:focus-within .adm-actions-ligne { visibility: visible; }
+}
+
+.adm-lien {
+  border: 0;
+  background: none;
+  padding: 0;
+  &:disabled { opacity: 0.5; }
+}
+
+.adm-lien.adm-danger { color: #b32d2e; }
+
+.adm-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}

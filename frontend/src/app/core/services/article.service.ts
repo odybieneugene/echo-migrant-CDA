@@ -43,6 +43,11 @@ export class ArticleService {
     return this.http.put<Article>(`${this.baseUrl}/${id}`, this.buildFormData(data, image));
   }
 
+  /** Change seulement le statut (brouillon, publie, archive) : le reste de l'article n'est pas renvoyé. */
+  changerStatut(id: number, statut: string): Observable<Article> {
+    return this.http.patch<Article>(`${this.baseUrl}/${id}/statut`, { statut });
+  }
+
   delete(id: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${id}`);
   }

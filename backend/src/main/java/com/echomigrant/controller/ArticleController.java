@@ -3,6 +3,7 @@ package com.echomigrant.controller;
 import com.echomigrant.dto.ArticleRequest;
 import com.echomigrant.dto.ArticleResponse;
 import com.echomigrant.dto.PageResponse;
+import com.echomigrant.dto.StatutRequest;
 import com.echomigrant.exception.BadRequestException;
 import com.echomigrant.entity.Utilisateur;
 import com.echomigrant.service.ArticleService;
@@ -79,6 +80,17 @@ public class ArticleController {
         @AuthenticationPrincipal Utilisateur utilisateur
     ) {
         return articleService.update(id, request, image, utilisateur);
+    }
+
+    // PATCH /api/articles/{id}/statut {"statut": "publie"} -> change seulement le statut
+    @PatchMapping("/{id}/statut")
+    @PreAuthorize("hasAnyRole('ADMIN','JOURNALISTE','REDACTEUR')")
+    public ArticleResponse changerStatut(
+        @PathVariable Long id,
+        @Valid @RequestBody StatutRequest request,
+        @AuthenticationPrincipal Utilisateur utilisateur
+    ) {
+        return articleService.changerStatut(id, request.statut(), utilisateur);
     }
 
     @DeleteMapping("/{id}")

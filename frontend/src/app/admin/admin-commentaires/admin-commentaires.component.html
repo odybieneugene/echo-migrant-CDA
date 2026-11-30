@@ -1,0 +1,95 @@
+<h1 class="h2 mb-3">Commentaires</h1>
+
+@if (succes) {
+  <div class="alert alert-success alert-dismissible" role="status">
+    {{ succes }}
+    <button type="button" class="btn-close" aria-label="Fermer" (click)="succes = ''"></button>
+  </div>
+}
+@if (erreurAction) {
+  <div class="alert alert-danger alert-dismissible" role="alert">
+    {{ erreurAction }}
+    <button type="button" class="btn-close" aria-label="Fermer" (click)="erreurAction = ''"></button>
+  </div>
+}
+
+@if (loading) {
+  <div class="text-center py-5"><div class="spinner-border" role="status"><span class="visually-hidden">Chargement</span></div></div>
+} @else if (erreur) {
+  <div class="alert alert-danger">{{ erreur }}</div>
+} @else {
+  <div class="adm-outils">
+    <button type="button" class="btn btn-sm btn-outline-danger" (click)="supprimerSelection()"
+            [disabled]="enCours || selection.size === 0">
+      Supprimer la sélection{{ selection.size > 0 ? ' (' + selection.size + ')' : '' }}
+    </button>
+    <span class="small text-muted">{{ commentaires.length }} commentaire{{ commentaires.length > 1 ? 's' : '' }} au total</span>
+    <form class="d-flex gap-1 ms-md-auto" role="search" (ngSubmit)="rechercher()">
+      <label class="visually-hidden" for="recherche-commentaires">Rechercher dans les commentaires</label>
+      <input id="recherche-commentaires" type="search" class="form-control form-control-sm" name="q"
+             [(ngModel)]="saisieRecherche" placeholder="Texte, auteur, article…">
+      <button type="submit" class="btn btn-sm btn-outline-secondary">Rechercher</button>
+    </form>
+  </div>
+
+  @if (recherche) {
+    <p class="small mb-2">
+      Résultats pour « <strong>{{ recherche }}</strong> » : {{ filtres.length }}
+      · <a routerLink="." [queryParams]="{ q: null }">Effacer la recherche</a>
+    </p>
+  }
+
+  <div class="table-responsive bg-white border">
+    <table class="table mb-0 adm-table">
+      <thead>
+        <tr>
+          <th class="adm-case">
+            <input class="form-check-input" type="checkbox" aria-label="Tout sélectionner"
+                   [checked]="toutSelectionne" [disabled]="filtres.length === 0"
+                   (change)="basculerTout($any($event.target).checked)">
+          </th>
+          <th>Auteur</th>
+          <th>Commentaire</th>
+          <th class="d-none d-md-table-cell">En réponse à</th>
+          <th class="d-none d-lg-table-cell">Envoyé le</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (commentaire of filtres; track commentaire.id) {
+          <tr [class.table-active]="selection.has(commentaire.id)">
+            <td class="adm-case">
+              <input class="form-check-input" type="checkbox"
+                     [attr.aria-label]="'Sélectionner le commentaire de ' + commentaire.utilisateurNomComplet"
+                     [checked]="selection.has(commentaire.id)" (change)="basculer(commentaire, $any($event.target).checked)">
+            </td>
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <app-avatar [prenom]="prenom(commentaire.utilisateurNomComplet)" [nom]="nom(commentaire.utilisateurNomComplet)"
+                            [photoUrl]="commentaire.utilisateurPhotoUrl" [taille]="32"></app-avatar>
+                <strong>{{ commentaire.utilisateurNomComplet }}</strong>
+              </div>
+            </td>
+            <td class="adm-texte-commentaire">
+              <p class="mb-0">{{ commentaire.contenu }}</p>
+              <div class="d-md-none small text-muted">
+                Sur <a [routerLink]="['/actualites', commentaire.articleId]">{{ titreArticle(commentaire.articleId) }}</a>
+              </div>
+              <div class="adm-actions-ligne">
+                <a [routerLink]="['/actualites', commentaire.articleId]" target="_blank" rel="noopener">Voir sur le site</a>
+                <button type="button" class="adm-lien adm-danger" [disabled]="enCours" (click)="supprimerUn(commentaire)">Supprimer</button>
+              </div>
+            </td>
+            <td class="d-none d-md-table-cell">
+              <a [routerLink]="['/actualites', commentaire.articleId]" target="_blank" rel="noopener">{{ titreArticle(commentaire.articleId) }}</a>
+            </td>
+            <td class="d-none d-lg-table-cell adm-date">{{ commentaire.createdAt | date:'dd/MM/y à HH:mm':'':'fr-FR' }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="5" class="text-center text-muted py-4">
+            {{ commentaires.length === 0 ? 'Aucun commentaire pour le moment.' : 'Aucun commentaire ne correspond.' }}
+          </td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

@@ -73,6 +73,11 @@
         </ul>
       </li>
       @if (estAdmin) {
+        <li>
+          <a routerLink="/dashboard/commentaires" routerLinkActive="actif">
+            <app-admin-icone nom="commentaires"></app-admin-icone> Commentaires
+          </a>
+        </li>
         <li [class.deplie]="dansRubrique('/dashboard/utilisateurs')">
           <a routerLink="/dashboard/utilisateurs" routerLinkActive="actif">
             <app-admin-icone nom="utilisateurs"></app-admin-icone> Utilisateurs

@@ -38,13 +38,13 @@ describe('Administration façon WordPress', () => {
 
   it("admin : le menu propose Utilisateurs et Newsletter ; la barre dit « Bonjour »", () => {
     const element: HTMLElement = creer(['admin']).nativeElement;
-    expect(liensDuMenu(element)).toEqual(['Tableau de bord', 'Articles', 'Utilisateurs', 'Newsletter', 'Profil', 'Voir le site']);
+    expect(liensDuMenu(element)).toEqual(['Tableau de bord', 'Articles', 'Commentaires', 'Utilisateurs', 'Newsletter', 'Profil', 'Voir le site']);
     expect(element.querySelector('.adm-barre')?.textContent).toContain('Bonjour, Camille Martin');
   });
 
   it("rédacteur : ni Utilisateurs ni Newsletter dans le menu", () => {
     const element: HTMLElement = creer(['redacteur']).nativeElement;
-    expect(liensDuMenu(element)).toEqual(['Tableau de bord', 'Articles', 'Profil', 'Voir le site']);
+    expect(liensDuMenu(element)).toEqual(['Tableau de bord', 'Articles', 'Profil', 'Voir le site']); // ni Commentaires
   });
 
   it('le menu du profil s\'ouvre au clic et se referme avec Échap', () => {
