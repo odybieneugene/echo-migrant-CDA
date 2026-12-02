@@ -103,6 +103,34 @@ export class DashboardArticleFormComponent implements OnInit, OnChanges {
     return (this.form.value.tagSeoIds ?? []).includes(tagId);
   }
 
+  /** Statut choisi dans la liste (nom), null tant que les statuts ne sont pas chargés. */
+  get nomStatutChoisi(): string | null {
+    return this.statuts.find((s) => s.id === this.form.controls.statutId.value)?.nom ?? null;
+  }
+
+  get estPublie(): boolean {
+    return this.nomStatutChoisi === 'publie';
+  }
+
+  /** Bouton qui enregistre avec le statut choisi dans la liste. */
+  get libelleEnregistrer(): string {
+    switch (this.nomStatutChoisi) {
+      case 'publie': return 'Mettre à jour';
+      case 'brouillon': return 'Enregistrer le brouillon';
+      default: return 'Enregistrer';
+    }
+  }
+
+  /** « Publier » : passe l'article en « publie » quel que soit le statut choisi, puis enregistre. */
+  publier(): void {
+    const publie = this.statuts.find((s) => s.nom === 'publie');
+    if (this.form.invalid || !publie) {
+      return;
+    }
+    this.form.controls.statutId.setValue(publie.id);
+    this.submit();
+  }
+
   submit(): void {
     if (this.form.invalid) {
       return;

@@ -94,7 +94,12 @@
   </div>
 
   <div class="d-flex gap-2">
-    <button type="submit" class="btn btn-primary" [disabled]="form.invalid">Enregistrer</button>
+    <!-- Comme WordPress : enregistrer avec le statut choisi, ou publier directement -->
+    <button type="submit" class="btn" [class.btn-primary]="estPublie" [class.btn-outline-primary]="!estPublie"
+            [disabled]="form.invalid">{{ libelleEnregistrer }}</button>
+    @if (!estPublie) {
+      <button type="button" class="btn btn-primary" [disabled]="form.invalid" (click)="publier()">Publier</button>
+    }
     <button type="button" class="btn btn-outline-secondary" (click)="cancel.emit()">Annuler</button>
   </div>
 </form>
