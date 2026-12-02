@@ -176,6 +176,37 @@ class UtilisateurAdministrationIntegrationTest {
         org.assertj.core.api.Assertions.assertThat(utilisateurRepository.existsByEmail("anonyme@example.com")).isFalse();
     }
 
+    @Test
+    void listeDesComptes_pagineeAvecRechercheEtFiltreParRole() throws Exception {
+        String admin = connecter("admin@echomigrant.local", "ChangeMoi123!");
+        String marqueur = "liste" + java.util.UUID.randomUUID().toString().substring(0, 6);
+        creerCompte(admin, marqueur + ".a@example.com", "redacteur", "depart-mdp-2026").andExpect(status().isCreated());
+        creerCompte(admin, marqueur + ".b@example.com", "redacteur", "depart-mdp-2026").andExpect(status().isCreated());
+        creerCompte(admin, marqueur + ".c@example.com", "journaliste", "depart-mdp-2026").andExpect(status().isCreated());
+
+        // Recherche dans l'email (sans tenir compte des majuscules), page de 2
+        mockMvc.perform(get("/api/utilisateurs").param("q", marqueur.toUpperCase()).param("taille", "2")
+                .header("Authorization", "Bearer " + admin))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(3))
+            .andExpect(jsonPath("$.totalPages").value(2))
+            .andExpect(jsonPath("$.contenu.length()").value(2));
+
+        // Filtre par rôle
+        mockMvc.perform(get("/api/utilisateurs").param("q", marqueur).param("role", "redacteur")
+                .header("Authorization", "Bearer " + admin))
+            .andExpect(jsonPath("$.totalElements").value(2))
+            .andExpect(jsonPath("$.contenu[0].roles[0]").value("redacteur"));
+
+        // Recherche « prénom nom » (les comptes créés ici s'appellent Alex Martin)
+        mockMvc.perform(get("/api/utilisateurs").param("q", "alex martin").param("taille", "100")
+                .header("Authorization", "Bearer " + admin))
+            .andExpect(jsonPath("$.contenu[?(@.email == '" + marqueur + ".c@example.com')]").exists());
+
+        mockMvc.perform(get("/api/utilisateurs").param("page", "-1").header("Authorization", "Bearer " + admin))
+            .andExpect(status().isBadRequest());
+    }
+
     private String creerCompteEtRetournerEmail(String email, String role) throws Exception {
         creerCompte(connecter("admin@echomigrant.local", "ChangeMoi123!"), email, role, "depart-mdp-2026")
             .andExpect(status().isCreated());

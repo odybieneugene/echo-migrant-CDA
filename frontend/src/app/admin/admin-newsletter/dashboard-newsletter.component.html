@@ -4,10 +4,19 @@
   <div class="alert alert-danger">{{ erreur }}</div>
 }
 
+<form class="adm-outils" role="search" (ngSubmit)="rechercher()">
+  <label class="visually-hidden" for="recherche-inscrits">Rechercher un email</label>
+  <input id="recherche-inscrits" type="search" class="form-control form-control-sm" name="q"
+         [(ngModel)]="saisieRecherche" placeholder="Email…">
+  <button type="submit" class="btn btn-sm btn-outline-secondary">Rechercher</button>
+  <span class="small text-muted ms-md-auto">
+    {{ total }} inscrit{{ total > 1 ? 's' : '' }}{{ recherche ? '' : ' à la newsletter (formulaire de la page d\'accueil)' }}
+  </span>
+</form>
+
 @if (loading) {
   <div class="text-center py-5"><div class="spinner-border" role="status"></div></div>
 } @else {
-  <p class="text-muted small">{{ inscriptions.length }} inscrit(s) à la newsletter (formulaire de la page d'accueil).</p>
   <div class="table-responsive bg-white border">
     <table class="table align-middle mb-0">
       <thead>
@@ -16,16 +25,26 @@
       <tbody>
         @for (inscription of inscriptions; track inscription.id) {
           <tr>
-            <td>{{ inscription.email }}</td>
+            <td class="text-break">{{ inscription.email }}</td>
             <td>{{ inscription.createdAt | date:'short' }}</td>
             <td class="text-end">
               <button class="btn btn-sm btn-outline-danger" (click)="desinscrire(inscription)">Désinscrire</button>
             </td>
           </tr>
         } @empty {
-          <tr><td colspan="3" class="text-center text-muted">Aucune inscription pour le moment.</td></tr>
+          <tr><td colspan="3" class="text-center text-muted">
+            {{ recherche ? 'Aucun inscrit ne correspond.' : 'Aucune inscription pour le moment.' }}
+          </td></tr>
         }
       </tbody>
     </table>
   </div>
+
+  @if (nbPages > 1) {
+    <nav class="adm-pagination" aria-label="Pages d'inscrits">
+      <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="page <= 1" (click)="allerPage(page - 1)">‹ Précédente</button>
+      <span class="small">Page {{ page }} sur {{ nbPages }}</span>
+      <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="page >= nbPages" (click)="allerPage(page + 1)">Suivante ›</button>
+    </nav>
+  }
 }

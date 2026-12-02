@@ -72,7 +72,7 @@ class NewsletterIntegrationTest {
 
         mockMvc.perform(get("/api/newsletter").header("Authorization", "Bearer " + connecterAdmin()))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$[?(@.email == '" + email + "')]").exists());
+            .andExpect(jsonPath("$.contenu[?(@.email == '" + email + "')]").exists());
     }
 
     @Test
@@ -88,6 +88,27 @@ class NewsletterIntegrationTest {
 
         mockMvc.perform(delete("/api/newsletter/" + id).header("Authorization", "Bearer " + admin))
             .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void listeDesInscrits_pagineeEtFiltrable() throws Exception {
+        String marqueur = "pagine" + UUID.randomUUID().toString().substring(0, 6);
+        for (int i = 0; i < 3; i++) {
+            inscrire(marqueur + i + "@test.local").andExpect(status().isOk());
+        }
+        String admin = connecterAdmin();
+
+        mockMvc.perform(get("/api/newsletter").param("q", marqueur.toUpperCase()).param("taille", "2")
+                .header("Authorization", "Bearer " + admin))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(3))
+            .andExpect(jsonPath("$.totalPages").value(2))
+            .andExpect(jsonPath("$.contenu.length()").value(2))
+            // du plus récent au plus ancien
+            .andExpect(jsonPath("$.contenu[0].email").value(marqueur + "2@test.local"));
+
+        mockMvc.perform(get("/api/newsletter").param("taille", "1000").header("Authorization", "Bearer " + admin))
+            .andExpect(status().isBadRequest());
     }
 
     // ---- utilitaires ----

@@ -1,11 +1,10 @@
 package com.echomigrant.controller;
 
-import java.util.Map;
 import com.echomigrant.dto.ArticleRequest;
 import com.echomigrant.dto.ArticleResponse;
 import com.echomigrant.dto.PageResponse;
+import com.echomigrant.dto.Pagination;
 import com.echomigrant.dto.StatutRequest;
-import com.echomigrant.exception.BadRequestException;
 import com.echomigrant.entity.Utilisateur;
 import com.echomigrant.service.ArticleService;
 import jakarta.validation.Valid;
@@ -18,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/articles")
@@ -41,7 +41,7 @@ public class ArticleController {
                                                     @RequestParam(required = false) String q,
                                                     @RequestParam(defaultValue = "0") int page,
                                                     @RequestParam(defaultValue = "12") int taille) {
-        verifierPagination(page, taille);
+        Pagination.verifier(page, taille, TAILLE_MAX);
         return articleService.rechercherPublies(categorie, q, page, taille);
     }
 
@@ -56,7 +56,7 @@ public class ArticleController {
         @RequestParam(defaultValue = "20") int taille,
         @AuthenticationPrincipal Utilisateur utilisateur
     ) {
-        verifierPagination(page, taille);
+        Pagination.verifier(page, taille, TAILLE_MAX);
         return articleService.rechercherAdmin(statut, "moi".equals(auteur), q, page, taille, utilisateur);
     }
 
@@ -116,14 +116,5 @@ public class ArticleController {
     public ResponseEntity<Void> destroy(@PathVariable Long id) {
         articleService.delete(id);
         return ResponseEntity.noContent().build();
-    }
-
-    private static void verifierPagination(int page, int taille) {
-        if (page < 0) {
-            throw new BadRequestException("Le numéro de page commence à 0");
-        }
-        if (taille < 1 || taille > TAILLE_MAX) {
-            throw new BadRequestException("La taille de page doit être comprise entre 1 et " + TAILLE_MAX);
-        }
     }
 }

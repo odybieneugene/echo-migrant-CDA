@@ -65,6 +65,21 @@
   </form>
 }
 
+<form class="adm-outils" role="search" (ngSubmit)="rechercher()">
+  <label class="visually-hidden" for="recherche-utilisateurs">Rechercher un compte</label>
+  <input id="recherche-utilisateurs" type="search" class="form-control form-control-sm" name="q"
+         [(ngModel)]="saisieRecherche" placeholder="Nom ou email…">
+  <label class="visually-hidden" for="filtre-role">Filtrer par rôle</label>
+  <select id="filtre-role" class="form-select form-select-sm" name="role" [(ngModel)]="filtreRole">
+    <option value="">Tous les rôles</option>
+    @for (role of roles; track role.nom) {
+      <option [value]="role.nom">{{ role.libelle }}</option>
+    }
+  </select>
+  <button type="submit" class="btn btn-sm btn-outline-secondary">Filtrer</button>
+  <span class="small text-muted ms-md-auto">{{ total }} compte{{ total > 1 ? 's' : '' }}</span>
+</form>
+
 @if (loading) {
   <div class="text-center py-5"><div class="spinner-border" role="status"></div></div>
 } @else {
@@ -121,9 +136,19 @@
             </td>
           </tr>
         } @empty {
-          <tr><td colspan="4" class="text-center text-muted">Aucun utilisateur.</td></tr>
+          <tr><td colspan="4" class="text-center text-muted">
+            {{ recherche || filtreRole ? 'Aucun compte ne correspond.' : 'Aucun utilisateur.' }}
+          </td></tr>
         }
       </tbody>
     </table>
   </div>
+
+  @if (nbPages > 1) {
+    <nav class="adm-pagination" aria-label="Pages de comptes">
+      <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="page <= 1" (click)="allerPage(page - 1)">‹ Précédente</button>
+      <span class="small">Page {{ page }} sur {{ nbPages }}</span>
+      <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="page >= nbPages" (click)="allerPage(page + 1)">Suivante ›</button>
+    </nav>
+  }
 }

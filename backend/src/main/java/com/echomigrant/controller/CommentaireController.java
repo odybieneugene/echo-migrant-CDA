@@ -2,10 +2,9 @@ package com.echomigrant.controller;
 
 import com.echomigrant.dto.CommentaireDto;
 import com.echomigrant.dto.CommentaireRequest;
-import com.echomigrant.dto.PageResponse;
+import com.echomigrant.dto.Pagination;
 import com.echomigrant.entity.Role;
 import com.echomigrant.entity.Utilisateur;
-import com.echomigrant.exception.BadRequestException;
 import com.echomigrant.service.CommentaireService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -42,11 +41,8 @@ public class CommentaireController {
             // Traduit en 401 (anonyme) ou 403 (connecté) par GlobalExceptionHandler
             throw new AccessDeniedException("Liste complète des commentaires réservée à l'admin");
         }
-        if (page < 0 || taille < 1 || taille > TAILLE_MAX) {
-            throw new BadRequestException("Page à partir de 0, taille entre 1 et " + TAILLE_MAX);
-        }
-        PageResponse<CommentaireDto> resultat = commentaireService.pageAdmin(q, page, taille);
-        return resultat;
+        Pagination.verifier(page, taille, TAILLE_MAX);
+        return commentaireService.pageAdmin(q, page, taille);
     }
 
     @PostMapping

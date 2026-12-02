@@ -1,23 +1,27 @@
 package com.echomigrant.controller;
 
-import jakarta.servlet.http.HttpServletRequest;
-import com.echomigrant.dto.auth.JetonRequest;
 import com.echomigrant.dto.InscriptionNewsletterDto;
 import com.echomigrant.dto.NewsletterRequest;
+import com.echomigrant.dto.PageResponse;
+import com.echomigrant.dto.Pagination;
+import com.echomigrant.dto.auth.JetonRequest;
 import com.echomigrant.service.NewsletterService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/newsletter")
 @RequiredArgsConstructor
 public class NewsletterController {
+
+    private static final int TAILLE_MAX = 100;
 
     private final NewsletterService newsletterService;
 
@@ -36,10 +40,16 @@ public class NewsletterController {
         return ResponseEntity.ok(Map.of("message", "Vous êtes désinscrit de la newsletter."));
     }
 
+    // GET /api/newsletter?q=texte&page=0&taille=20 -> inscrits page par page, du plus récent au plus ancien
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public List<InscriptionNewsletterDto> findAll() {
-        return newsletterService.findAll();
+    public PageResponse<InscriptionNewsletterDto> index(
+        @RequestParam(required = false) String q,
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "20") int taille
+    ) {
+        Sort tri = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
+        return newsletterService.rechercher(q, Pagination.demande(page, taille, TAILLE_MAX, tri));
     }
 
     @DeleteMapping("/{id}")

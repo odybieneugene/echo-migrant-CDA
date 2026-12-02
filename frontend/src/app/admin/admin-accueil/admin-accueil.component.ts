@@ -66,8 +66,8 @@ export class AdminAccueilComponent implements OnInit {
       publies: this.articleService.rechercherAdmin({ statut: 'publie', page: 0, taille: 5 }),
       brouillons: this.articleService.rechercherAdmin({ statut: 'brouillon', mesArticles: true, page: 0, taille: 3 }),
       commentaires: reserveAdmin(() => this.commentaireService.pageAdmin({ page: 0, taille: 5 })),
-      utilisateurs: reserveAdmin(() => this.utilisateurService.getAll()),
-      abonnes: reserveAdmin(() => this.newsletterService.getAll())
+      utilisateurs: reserveAdmin(() => this.utilisateurService.rechercher({ page: 0, taille: 1 })),
+      abonnes: reserveAdmin(() => this.newsletterService.rechercher({ page: 0, taille: 1 }))
     }).subscribe({
       next: (donnees) => {
         this.majCompteurs(donnees.compteurs);
@@ -75,8 +75,8 @@ export class AdminAccueilComponent implements OnInit {
         this.mesBrouillons = donnees.brouillons.contenu;
         this.commentaires = donnees.commentaires?.contenu ?? null;
         this.nbCommentaires = donnees.commentaires?.totalElements ?? null;
-        this.nbUtilisateurs = donnees.utilisateurs?.length ?? null;
-        this.nbAbonnes = donnees.abonnes?.length ?? null;
+        this.nbUtilisateurs = donnees.utilisateurs?.totalElements ?? null;
+        this.nbAbonnes = donnees.abonnes?.totalElements ?? null;
         this.chargement = false;
       },
       error: (err) => {

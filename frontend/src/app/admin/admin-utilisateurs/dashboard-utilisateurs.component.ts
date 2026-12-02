@@ -1,8 +1,8 @@
 import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 
 import { HttpErrorResponse } from '@angular/common/http';
-import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { AbstractControl, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Utilisateur } from '../../core/models/models';
 import { UtilisateurService } from '../../core/services/utilisateur.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -17,29 +17,43 @@ export const ROLES = [
   { nom: 'lecteur', libelle: 'Lecteur' }
 ];
 
+export const UTILISATEURS_PAR_PAGE = 20;
+
 /**
  * Onglet "Utilisateurs" du dashboard (admin) : créer le compte de quelqu'un (sans qu'il ait à s'inscrire),
  * attribuer un rôle, supprimer un compte.
  * Un compte = un rôle dans cette interface (l'API accepte plusieurs rôles).
+ * Recherche (?q=), filtre par rôle (?role=) et pagination (?page= à partir de 1) faits par l'API.
  */
 @Component({
     selector: 'app-dashboard-utilisateurs',
-    imports: [ReactiveFormsModule, AvatarComponent],
+    imports: [FormsModule, ReactiveFormsModule, AvatarComponent],
     changeDetection: ChangeDetectionStrategy.Eager,
-    templateUrl: './dashboard-utilisateurs.component.html'
+    templateUrl: './dashboard-utilisateurs.component.html',
+    styleUrl: './dashboard-utilisateurs.component.scss'
 })
 export class DashboardUtilisateursComponent implements OnInit {
   readonly roles = ROLES;
+  /** Comptes de la page affichée. */
   utilisateurs: Utilisateur[] = [];
+  total = 0;
+  nbPages = 1;
   loading = true;
+
+  // Filtres (lus dans l'adresse)
+  recherche = '';
+  saisieRecherche = '';
+  filtreRole = '';
+  page = 1;
   message: { type: 'success' | 'danger'; texte: string } | null = null;
 
   /** Formulaire "Ajouter une personne" (masqué tant qu'on ne clique pas sur le bouton). */
   formulaireOuvert = false;
   enregistrement = false;
   private fb = inject(FormBuilder);
-  /** Absent dans les tests du composant seul. */
+  /** Absents dans les tests du composant seul. */
   private route = inject(ActivatedRoute, { optional: true });
+  private router = inject(Router, { optional: true });
   readonly nouveauCompte = this.fb.nonNullable.group({
     prenom: ['', Validators.required],
     nom: ['', Validators.required],
@@ -52,29 +66,61 @@ export class DashboardUtilisateursComponent implements OnInit {
   constructor(private utilisateurService: UtilisateurService, private authService: AuthService) {}
 
   ngOnInit(): void {
-    this.charger();
-    // « + Créer > Utilisateur » ou « Utilisateurs > Ajouter » : formulaire ouvert d'emblée
-    this.route?.queryParamMap.subscribe((params) => {
+    if (!this.route) {
+      this.charger();
+      return;
+    }
+    this.route.queryParamMap.subscribe((params) => {
+      // « + Créer > Utilisateur » ou « Utilisateurs > Ajouter » : formulaire ouvert d'emblée
       if (params.get('ajouter')) {
         this.ouvrirFormulaire();
       } else {
         this.formulaireOuvert = false;
       }
+      this.recherche = params.get('q') ?? '';
+      this.saisieRecherche = this.recherche;
+      const role = params.get('role') ?? '';
+      this.filtreRole = ROLES.some((r) => r.nom === role) ? role : '';
+      const page = Number(params.get('page'));
+      this.page = Number.isInteger(page) && page > 0 ? page : 1;
+      this.charger();
     });
   }
 
   charger(): void {
     this.loading = true;
-    this.utilisateurService.getAll().subscribe({
-      next: (utilisateurs) => {
-        this.utilisateurs = utilisateurs;
+    this.utilisateurService.rechercher({
+      q: this.recherche || null, role: this.filtreRole || null, page: this.page - 1, taille: UTILISATEURS_PAR_PAGE
+    }).subscribe({
+      next: (resultat) => {
+        this.utilisateurs = resultat.contenu;
+        this.total = resultat.totalElements;
+        this.nbPages = Math.max(1, resultat.totalPages);
         this.loading = false;
+        // Page au-delà de la dernière (après une suppression) : on revient à la dernière page existante
+        if (this.page > this.nbPages) {
+          this.naviguer({ page: this.nbPages > 1 ? String(this.nbPages) : null });
+        }
       },
       error: (err) => {
         this.afficherErreur(err);
         this.loading = false;
       }
     });
+  }
+
+  rechercher(): void {
+    this.naviguer({ q: this.saisieRecherche.trim() || null, role: this.filtreRole || null, page: null });
+  }
+
+  allerPage(page: number): void {
+    this.naviguer({ page: page > 1 ? String(page) : null });
+  }
+
+  private naviguer(params: Record<string, string | null>): void {
+    if (this.router && this.route) {
+      this.router.navigate([], { relativeTo: this.route, queryParams: params, queryParamsHandling: 'merge' });
+    }
   }
 
   /** Rôle principal affiché : le plus élevé que possède l'utilisateur. */
@@ -118,7 +164,7 @@ export class DashboardUtilisateursComponent implements OnInit {
       next: (cree) => {
         this.enregistrement = false;
         this.formulaireOuvert = false;
-        this.utilisateurs = [...this.utilisateurs, cree];
+        this.charger(); // le nouveau compte apparaît à sa place (ordre de création), compteur à jour
         const libelle = ROLES.find((r) => r.nom === payload.role)?.libelle ?? payload.role;
         this.message = {
           type: 'success',
@@ -174,7 +220,7 @@ export class DashboardUtilisateursComponent implements OnInit {
     }
     this.utilisateurService.delete(utilisateur.id).subscribe({
       next: () => {
-        this.utilisateurs = this.utilisateurs.filter((u) => u.id !== utilisateur.id);
+        this.charger();
         this.message = { type: 'success', texte: `Compte de ${utilisateur.prenom} ${utilisateur.nom} supprimé.` };
       },
       error: (err) => this.afficherErreur(err)

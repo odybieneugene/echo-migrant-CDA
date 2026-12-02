@@ -4,6 +4,10 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { environment } from '../../../environments/environment';
 import { DashboardUtilisateursComponent } from './dashboard-utilisateurs.component';
 
+function page(contenu: object[]) {
+  return { contenu, page: 0, taille: 20, totalElements: contenu.length, totalPages: 1 };
+}
+
 describe('DashboardUtilisateursComponent : ajouter une personne', () => {
   const url = `${environment.apiUrl}/utilisateurs`;
 
@@ -15,7 +19,7 @@ describe('DashboardUtilisateursComponent : ajouter une personne', () => {
     const fixture = TestBed.createComponent(DashboardUtilisateursComponent);
     const http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
-    http.expectOne(url).flush([]);
+    http.expectOne((r) => r.url === url).flush(page([]));
     return { composant: fixture.componentInstance, http };
   }
 
@@ -31,7 +35,7 @@ describe('DashboardUtilisateursComponent : ajouter une personne', () => {
     http.verify();
   });
 
-  it('formulaire valide : le compte est créé (espaces retirés) et ajouté à la liste', () => {
+  it('formulaire valide : le compte est créé (espaces retirés), puis la liste est rechargée', () => {
     const { composant, http } = creer();
     composant.ouvrirFormulaire();
     composant.nouveauCompte.setValue({ prenom: ' Alex ', nom: 'Martin', email: ' alex@example.com ', role: 'journaliste', password: 'depart-mdp-2026' });
@@ -40,9 +44,12 @@ describe('DashboardUtilisateursComponent : ajouter une personne', () => {
 
     const requete = http.expectOne({ method: 'POST', url });
     expect(requete.request.body).toEqual({ prenom: 'Alex', nom: 'Martin', email: 'alex@example.com', role: 'journaliste', password: 'depart-mdp-2026' });
-    requete.flush({ id: 7, prenom: 'Alex', nom: 'Martin', email: 'alex@example.com', roles: ['journaliste'] });
+    const cree = { id: 7, prenom: 'Alex', nom: 'Martin', email: 'alex@example.com', roles: ['journaliste'] };
+    requete.flush(cree);
+    http.expectOne((r) => r.method === 'GET' && r.url === url).flush(page([cree]));
 
     expect(composant.utilisateurs.map((u) => u.id)).toEqual([7]);
+    expect(composant.total).toBe(1);
     expect(composant.formulaireOuvert).toBeFalse();
     expect(composant.message?.type).toBe('success');
     http.verify();

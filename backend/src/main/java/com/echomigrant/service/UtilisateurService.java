@@ -1,25 +1,26 @@
 package com.echomigrant.service;
 
-import com.echomigrant.repository.CommentaireRepository;
-import com.echomigrant.repository.ArticleRepository;
 import com.echomigrant.dto.CreationUtilisateurRequest;
+import com.echomigrant.dto.PageResponse;
 import com.echomigrant.dto.UtilisateurDto;
 import com.echomigrant.entity.Role;
 import com.echomigrant.entity.Utilisateur;
 import com.echomigrant.exception.BadRequestException;
 import com.echomigrant.exception.ResourceNotFoundException;
+import com.echomigrant.repository.ArticleRepository;
+import com.echomigrant.repository.CommentaireRepository;
 import com.echomigrant.repository.RoleRepository;
 import com.echomigrant.repository.UtilisateurRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.HashSet;
-import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -41,9 +42,13 @@ public class UtilisateurService {
     @Value("${app.uploads.base-url}")
     private String uploadsBaseUrl;
 
+    /** Liste de l'admin, page par page (recherche dans le nom et l'email, filtre par rôle). */
     @Transactional(readOnly = true)
-    public List<UtilisateurDto> findAll() {
-        return utilisateurRepository.findAll(Sort.by("id")).stream().map(this::dto).toList();
+    public PageResponse<UtilisateurDto> rechercher(String recherche, String role, PageRequest pagination) {
+        String motif = recherche == null || recherche.isBlank()
+            ? null : "%" + recherche.trim().toLowerCase(Locale.ROOT) + "%";
+        String nomRole = role == null || role.isBlank() ? null : role.trim().toLowerCase(Locale.ROOT);
+        return PageResponse.from(utilisateurRepository.rechercher(motif, nomRole, pagination).map(this::dto));
     }
 
     @Transactional(readOnly = true)

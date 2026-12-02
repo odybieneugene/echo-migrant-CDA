@@ -2,9 +2,9 @@ package com.echomigrant.repository;
 
 import java.util.Optional;
 import com.echomigrant.entity.InscriptionNewsletter;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
-
-import java.util.List;
 
 public interface InscriptionNewsletterRepository extends JpaRepository<InscriptionNewsletter, Long> {
 
@@ -12,5 +12,6 @@ public interface InscriptionNewsletterRepository extends JpaRepository<Inscripti
 
     Optional<InscriptionNewsletter> findByJetonDesinscription(String jeton);
 
-    List<InscriptionNewsletter> findAllByOrderByCreatedAtDesc();
+    /** Liste de l'admin : recherche dans l'email (en base, page par page). */
+    Page<InscriptionNewsletter> findByEmailContainingIgnoreCase(String texte, Pageable pageable);
 }

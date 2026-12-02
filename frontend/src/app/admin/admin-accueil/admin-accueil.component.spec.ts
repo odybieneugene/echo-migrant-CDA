@@ -69,8 +69,11 @@ describe('AdminAccueilComponent (tableau de bord)', () => {
     http.expectOne((r) => r.url === `${api}/commentaires`).flush(page([
       { id: 1, contenu: 'Bravo', articleId: 7, articleTitre: 'Article 7', utilisateurId: 2, utilisateurNomComplet: 'Léa Durand', createdAt: '2026-11-30T09:00:00' }
     ]));
-    http.expectOne(`${api}/utilisateurs`).flush([{}, {}, {}]);
-    http.expectOne(`${api}/newsletter`).flush([{}, {}]);
+    // Seuls les totaux sont demandés (page d'un seul élément)
+    const comptes = http.expectOne((r) => r.url === `${api}/utilisateurs`);
+    expect(comptes.request.params.get('taille')).toBe('1');
+    comptes.flush({ contenu: [{}], page: 0, taille: 1, totalElements: 3, totalPages: 3 });
+    http.expectOne((r) => r.url === `${api}/newsletter`).flush({ contenu: [{}], page: 0, taille: 1, totalElements: 2, totalPages: 2 });
     fixture.detectChanges();
 
     const texte: string = fixture.nativeElement.textContent;

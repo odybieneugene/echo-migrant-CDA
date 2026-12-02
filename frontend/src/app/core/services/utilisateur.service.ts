@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Utilisateur } from '../models/models';
+import { PageResponse, Utilisateur } from '../models/models';
 
 export interface NouvelUtilisateur {
   prenom: string;
@@ -19,8 +19,16 @@ export class UtilisateurService {
 
   constructor(private http: HttpClient) {}
 
-  getAll(): Observable<Utilisateur[]> {
-    return this.http.get<Utilisateur[]>(this.baseUrl);
+  /** Comptes page par page (`page` à partir de 0), recherche dans le nom et l'email, filtre par rôle. */
+  rechercher(criteres: { q?: string | null; role?: string | null; page: number; taille: number }): Observable<PageResponse<Utilisateur>> {
+    const params: Record<string, string> = { page: String(criteres.page), taille: String(criteres.taille) };
+    if (criteres.q) {
+      params['q'] = criteres.q;
+    }
+    if (criteres.role) {
+      params['role'] = criteres.role;
+    }
+    return this.http.get<PageResponse<Utilisateur>>(this.baseUrl, { params });
   }
 
   /** Crée le compte d'une personne (elle n'a pas à s'inscrire) ; elle changera son mot de passe dans "Mon compte". */

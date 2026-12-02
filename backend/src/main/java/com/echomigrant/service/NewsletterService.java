@@ -1,6 +1,7 @@
 package com.echomigrant.service;
 
 import com.echomigrant.dto.InscriptionNewsletterDto;
+import com.echomigrant.dto.PageResponse;
 import com.echomigrant.entity.InscriptionNewsletter;
 import com.echomigrant.exception.ResourceNotFoundException;
 import com.echomigrant.repository.InscriptionNewsletterRepository;
@@ -8,11 +9,11 @@ import com.echomigrant.security.LimiteurFrequence;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
-import java.util.List;
 import java.util.Locale;
 
 @Service
@@ -68,8 +69,10 @@ public class NewsletterService {
     }
 
     @Transactional(readOnly = true)
-    public List<InscriptionNewsletterDto> findAll() {
-        return repository.findAllByOrderByCreatedAtDesc().stream().map(InscriptionNewsletterDto::from).toList();
+    public PageResponse<InscriptionNewsletterDto> rechercher(String recherche, PageRequest pagination) {
+        return PageResponse.from((recherche == null || recherche.isBlank()
+            ? repository.findAll(pagination)
+            : repository.findByEmailContainingIgnoreCase(recherche.trim(), pagination)).map(InscriptionNewsletterDto::from));
     }
 
     /** Désinscription par l'admin (ex. demande d'effacement RGPD reçue par email). */

@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { InscriptionNewsletter } from '../models/models';
+import { InscriptionNewsletter, PageResponse } from '../models/models';
 
 @Injectable({ providedIn: 'root' })
 export class NewsletterService {
@@ -20,9 +20,13 @@ export class NewsletterService {
     return this.http.post<{ message: string }>(`${this.baseUrl}/desinscription`, { jeton });
   }
 
-  /** Admin uniquement. */
-  getAll(): Observable<InscriptionNewsletter[]> {
-    return this.http.get<InscriptionNewsletter[]>(this.baseUrl);
+  /** Admin uniquement : inscrits page par page (`page` à partir de 0), du plus récent au plus ancien. */
+  rechercher(criteres: { q?: string | null; page: number; taille: number }): Observable<PageResponse<InscriptionNewsletter>> {
+    const params: Record<string, string> = { page: String(criteres.page), taille: String(criteres.taille) };
+    if (criteres.q) {
+      params['q'] = criteres.q;
+    }
+    return this.http.get<PageResponse<InscriptionNewsletter>>(this.baseUrl, { params });
   }
 
   delete(id: number): Observable<void> {
