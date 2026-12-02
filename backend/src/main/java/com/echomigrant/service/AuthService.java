@@ -1,5 +1,8 @@
 package com.echomigrant.service;
 
+import java.time.Duration;
+import org.springframework.beans.factory.annotation.Value;
+import com.echomigrant.security.LimiteurFrequence;
 import com.echomigrant.dto.UtilisateurDto;
 import com.echomigrant.dto.auth.ChangementMotDePasseRequest;
 import com.echomigrant.dto.auth.LoginRequest;
@@ -33,9 +36,20 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final SessionService sessionService;
     private final LimiteurConnexions limiteurConnexions;
+    private final LimiteurFrequence limiteurFrequence;
+    private final JetonEmailService jetonEmailService;
 
+    @Value("${app.limites.inscription-par-ip}")
+    private int maxInscriptionsParIp;
+
+    /**
+     * Inscription publique : toujours « lecteur », adresse à confirmer par le lien envoyé (sans ça, pas de
+     * commentaire). Limitée par adresse IP contre la création de comptes en masse.
+     */
     @Transactional
-    public SessionOuverte register(RegisterRequest request) {
+    public SessionOuverte register(RegisterRequest request, String ip) {
+        limiteurFrequence.consommer("inscription", "ip:" + ip, maxInscriptionsParIp, Duration.ofHours(1),
+            "Trop d'inscriptions depuis cette adresse. Réessayez dans une heure.");
         if (utilisateurRepository.existsByEmail(request.email())) {
             throw new BadRequestException("Un compte existe déjà avec cet email");
         }
@@ -53,9 +67,9 @@ public class AuthService {
         Set<Role> roles = new HashSet<>();
         roles.add(role);
         utilisateur.setRoles(roles);
-
+        utilisateur.setEmailVerifie(false);
         utilisateur = utilisateurRepository.save(utilisateur);
-
+        jetonEmailService.envoyerVerification(utilisateur);
         return ouvrirSession(utilisateur);
     }
 

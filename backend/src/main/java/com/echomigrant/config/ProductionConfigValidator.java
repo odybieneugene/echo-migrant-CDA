@@ -35,9 +35,16 @@ public class ProductionConfigValidator {
     @Value("${spring.datasource.password}")
     private String dbPassword;
 
+    @Value("${spring.mail.host}")
+    private String mailHost;
+
+    @Value("${app.site-url}")
+    private String siteUrl;
+
     @PostConstruct
     void verifierAuDemarrage() {
         List<String> problemes = verifier(jwtSecret, adminPassword, dbPassword);
+        problemes.addAll(verifierEmails(mailHost, siteUrl));
         if (!problemes.isEmpty()) {
             throw new IllegalStateException("Configuration de production refusée :\n - " + String.join("\n - ", problemes));
         }
@@ -71,6 +78,23 @@ public class ProductionConfigValidator {
 
         if (MOTS_DE_PASSE_CONNUS.contains(dbPassword)) {
             problemes.add("DB_PASSWORD est un mot de passe connu (valeur de développement)");
+        }
+        return problemes;
+    }
+
+    /**
+     * Sans SMTP, les liens « mot de passe oublié » seraient écrits dans les logs au lieu d'être envoyés ;
+     * sans adresse publique en HTTPS, les liens des emails seraient faux ou en clair.
+     */
+    static List<String> verifierEmails(String mailHost, String siteUrl) {
+        List<String> problemes = new ArrayList<>();
+        if (mailHost == null || mailHost.isBlank()) {
+            problemes.add("MAIL_HOST vide : un serveur SMTP est obligatoire en production (mot de passe oublié, confirmation d'email)");
+        }
+        if (siteUrl == null || !siteUrl.startsWith("https://")) {
+            problemes.add("SITE_URL doit être l'adresse publique du site en https:// (liens des emails)");
+        } else if (siteUrl.endsWith("/")) {
+            problemes.add("SITE_URL ne doit pas se terminer par / (ex. https://echomigrant.fr)");
         }
         return problemes;
     }

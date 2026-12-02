@@ -57,4 +57,15 @@ class ProductionConfigValidatorTest {
         assertThat(ProductionConfigValidator.verifier("change-me-in-production-please-use-a-long-random-secret", MDP_SOLIDE, "Xk29!pqLm#v7"))
             .singleElement().asString().startsWith("JWT_SECRET est une valeur de développement");
     }
+
+    @Test
+    void emails_smtpEtAdressePubliqueEnHttpsObligatoires() {
+        assertThat(ProductionConfigValidator.verifierEmails("smtp.example.com", "https://echomigrant.fr")).isEmpty();
+        assertThat(ProductionConfigValidator.verifierEmails("", "http://echomigrant.fr"))
+            .hasSize(2)
+            .anyMatch(p -> p.contains("MAIL_HOST"))
+            .anyMatch(p -> p.contains("SITE_URL"));
+        assertThat(ProductionConfigValidator.verifierEmails("smtp.example.com", "https://echomigrant.fr/"))
+            .singleElement().asString().contains("ne doit pas se terminer par /");
+    }
 }

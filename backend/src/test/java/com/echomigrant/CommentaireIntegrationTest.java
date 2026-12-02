@@ -8,6 +8,7 @@ import com.echomigrant.repository.CommentaireRepository;
 import com.echomigrant.repository.StatutRepository;
 import com.echomigrant.repository.UtilisateurRepository;
 import com.echomigrant.security.SessionCookie;
+import com.echomigrant.service.EnvoiEmailService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +37,7 @@ class CommentaireIntegrationTest {
     @Autowired private StatutRepository statutRepository;
     @Autowired private CommentaireRepository commentaireRepository;
     @Autowired private UtilisateurRepository utilisateurRepository;
+    @Autowired private EnvoiEmailService emails;
 
     @Test
     void visiteur_litLesCommentairesDUnArticlePublie() throws Exception {
@@ -102,6 +104,49 @@ class CommentaireIntegrationTest {
             .andExpect(jsonPath("$.contenu").value("Très instructif"));
     }
 
+    @Test
+    void emailNonConfirme_nePeutPasCommenter() throws Exception {
+        Long articleId = creerArticleAvecCommentaire("publie", "Commentaire existant");
+        String token = inscrireSansConfirmer("lecteur.non.confirme@example.com");
+
+        mockMvc.perform(post("/api/commentaires")
+                .header("Authorization", "Bearer " + token)
+                .contentType("application/json")
+                .content(objectMapper.writeValueAsString(Map.of("articleId", articleId, "contenu", "Spam"))))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Confirmez votre adresse email")));
+    }
+
+    @Test
+    void commentaireTropLong_400() throws Exception {
+        Long articleId = creerArticleAvecCommentaire("publie", "Commentaire existant");
+        String token = inscrireLecteur("lecteur.bavard@example.com");
+
+        mockMvc.perform(post("/api/commentaires")
+                .header("Authorization", "Bearer " + token)
+                .contentType("application/json")
+                .content(objectMapper.writeValueAsString(Map.of("articleId", articleId, "contenu", "a".repeat(2001)))))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void listeAdmin_paginee_etFiltrable() throws Exception {
+        String unique = "zorglub" + System.nanoTime();
+        creerArticleAvecCommentaire("publie", "Commentaire " + unique);
+        String admin = connecter("admin@echomigrant.local", "ChangeMoi123!");
+
+        mockMvc.perform(get("/api/commentaires").param("q", unique.toUpperCase()).param("taille", "5")
+                .header("Authorization", "Bearer " + admin))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(1))
+            .andExpect(jsonPath("$.taille").value(5))
+            .andExpect(jsonPath("$.contenu[0].contenu").value("Commentaire " + unique))
+            .andExpect(jsonPath("$.contenu[0].articleTitre").isNotEmpty());
+
+        mockMvc.perform(get("/api/commentaires").param("taille", "500").header("Authorization", "Bearer " + admin))
+            .andExpect(status().isBadRequest());
+    }
+
     private Long creerArticleAvecCommentaire(String statut, String contenu) {
         Article article = new Article();
         article.setTitre("Article " + statut);
@@ -118,7 +163,17 @@ class CommentaireIntegrationTest {
         return article.getId();
     }
 
+    /** Inscrit un lecteur et confirme son adresse avec le lien reçu par email (nécessaire pour commenter). */
     private String inscrireLecteur(String email) throws Exception {
+        String jeton = inscrireSansConfirmer(email);
+        mockMvc.perform(post("/api/auth/verifier-email")
+                .contentType("application/json")
+                .content(objectMapper.writeValueAsString(Map.of("jeton", EmailsDeTest.jetonDuDernier(emails, email)))))
+            .andExpect(status().isOk());
+        return jeton;
+    }
+
+    private String inscrireSansConfirmer(String email) throws Exception {
         return mockMvc.perform(post("/api/auth/register")
                 .contentType("application/json")
                 .content(objectMapper.writeValueAsString(Map.of(

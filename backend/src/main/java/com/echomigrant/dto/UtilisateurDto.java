@@ -13,7 +13,9 @@ public record UtilisateurDto(
     String email,
     Set<String> roles,
     /** URL de la photo de profil, ou null : le front affiche alors un avatar avec les initiales. */
-    String photoUrl
+    String photoUrl,
+    /** Adresse confirmée ? Sinon le front propose de renvoyer le lien (nécessaire pour commenter). */
+    boolean emailVerifie
 ) {
     /** @param uploadsBaseUrl ex. "http://localhost:8081" en dev, "" en prod (URL relative servie par nginx) */
     public static UtilisateurDto from(Utilisateur u, String uploadsBaseUrl) {
@@ -23,7 +25,8 @@ public record UtilisateurDto(
             u.getPrenom(),
             u.getEmail(),
             u.getRoles().stream().map(Role::getNom).collect(Collectors.toSet()),
-            urlPhoto(u, uploadsBaseUrl)
+            urlPhoto(u, uploadsBaseUrl),
+            u.isEmailVerifie()
         );
     }
 

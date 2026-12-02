@@ -3,20 +3,16 @@ package com.echomigrant.service;
 import com.echomigrant.exception.BadRequestException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 @Service
 public class FileStorageService {
 
-    private static final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png", "gif", "webp");
     private static final long MAX_SIZE_BYTES = 4 * 1024 * 1024; // 4 Mo, comme la validation Laravel d'origine
 
     /** Photos de profil : formats courants seulement, reconnus à leur contenu (pas à leur nom). */
@@ -38,19 +34,24 @@ public class FileStorageService {
 
     /** Enregistre l'image de couverture et retourne son chemin relatif (à exposer via /uploads/**). */
     public String storeImage(MultipartFile file) {
-        String original = StringUtils.cleanPath(file.getOriginalFilename() == null ? "" : file.getOriginalFilename());
-        String extension = getExtension(original);
-
-        if (!ALLOWED_EXTENSIONS.contains(extension.toLowerCase())) {
-            throw new BadRequestException("Format d'image non supporté. Formats acceptés : " + ALLOWED_EXTENSIONS);
-        }
         if (file.getSize() > MAX_SIZE_BYTES) {
             throw new BadRequestException("L'image dépasse la taille maximale autorisée (4 Mo)");
+        }
+        byte[] contenu;
+        try {
+            contenu = file.getBytes();
+        } catch (IOException e) {
+            throw new BadRequestException("Image illisible");
+        }
+        // Le type est lu dans les premiers octets, pas dans le nom : un script renommé en .jpg est refusé
+        String extension = extensionDApresContenu(contenu);
+        if (extension == null) {
+            throw new BadRequestException("Format d'image non supporté. Formats acceptés : JPG, PNG, GIF, WebP");
         }
 
         String filename = UUID.randomUUID() + "." + extension;
         try {
-            Files.copy(file.getInputStream(), uploadsDir.resolve(filename));
+            Files.write(uploadsDir.resolve(filename), contenu);
         } catch (IOException e) {
             throw new IllegalStateException("Échec de l'enregistrement de l'image", e);
         }
@@ -75,7 +76,7 @@ public class FileStorageService {
         } catch (IOException e) {
             throw new BadRequestException("Photo illisible");
         }
-        String extension = extensionDApresContenu(contenu);
+        String extension = extensionPhotoDApresContenu(contenu);
         if (extension == null) {
             throw new BadRequestException("Format de photo non supporté. Formats acceptés : JPG, PNG, WebP");
         }
@@ -88,7 +89,13 @@ public class FileStorageService {
         return "avatars/" + filename;
     }
 
-    /** "jpg", "png" ou "webp" selon la signature du fichier ; null pour tout autre contenu. */
+    /** Photo de profil : "jpg", "png" ou "webp" (pas de GIF animé en avatar). */
+    static String extensionPhotoDApresContenu(byte[] o) {
+        String extension = extensionDApresContenu(o);
+        return "gif".equals(extension) ? null : extension;
+    }
+
+    /** "jpg", "png", "gif" ou "webp" selon la signature du fichier ; null pour tout autre contenu. */
     static String extensionDApresContenu(byte[] o) {
         if (o.length >= 3 && (o[0] & 0xFF) == 0xFF && (o[1] & 0xFF) == 0xD8 && (o[2] & 0xFF) == 0xFF) {
             return "jpg";
@@ -96,6 +103,10 @@ public class FileStorageService {
         if (o.length >= 8 && (o[0] & 0xFF) == 0x89 && o[1] == 'P' && o[2] == 'N' && o[3] == 'G'
             && o[4] == 0x0D && o[5] == 0x0A && o[6] == 0x1A && o[7] == 0x0A) {
             return "png";
+        }
+        if (o.length >= 6 && o[0] == 'G' && o[1] == 'I' && o[2] == 'F' && o[3] == '8'
+            && (o[4] == '7' || o[4] == '9') && o[5] == 'a') {
+            return "gif";
         }
         if (o.length >= 12 && o[0] == 'R' && o[1] == 'I' && o[2] == 'F' && o[3] == 'F'
             && o[8] == 'W' && o[9] == 'E' && o[10] == 'B' && o[11] == 'P') {
@@ -115,10 +126,5 @@ public class FileStorageService {
         } catch (IOException ignored) {
             // suppression best-effort
         }
-    }
-
-    private String getExtension(String filename) {
-        List<String> parts = List.of(filename.split("\\."));
-        return parts.isEmpty() ? "" : parts.get(parts.size() - 1);
     }
 }

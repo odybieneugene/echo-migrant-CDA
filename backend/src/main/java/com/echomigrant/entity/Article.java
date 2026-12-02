@@ -75,14 +75,6 @@ public class Article {
     @OneToMany(mappedBy = "article", cascade = CascadeType.ALL, orphanRemoval = true)
     private Set<Commentaire> commentaires = new HashSet<>();
 
-    @ManyToMany
-    @JoinTable(
-        name = "contenirs",
-        joinColumns = @JoinColumn(name = "article_id"),
-        inverseJoinColumns = @JoinColumn(name = "media_id")
-    )
-    private Set<Media> medias = new HashSet<>();
-
     // Co-rédacteurs (en plus de l'auteur principal)
     @ManyToMany
     @JoinTable(
@@ -99,16 +91,6 @@ public class Article {
         inverseJoinColumns = @JoinColumn(name = "tag_seo_id")
     )
     private Set<TagSeo> tagsSeo = new HashSet<>();
-
-    // Abonnements qui donnent accès à cet article (paywall)
-    @JsonIgnore
-    @ManyToMany
-    @JoinTable(
-        name = "acceders",
-        joinColumns = @JoinColumn(name = "article_id"),
-        inverseJoinColumns = @JoinColumn(name = "abonnement_id")
-    )
-    private Set<Abonnement> abonnementsRequis = new HashSet<>();
 
     /** Titre + résumé normalisés (voir {@link #normaliser}), pour la recherche paginée. Calculé, jamais saisi. */
     @Column(name = "texte_recherche", nullable = false, columnDefinition = "TEXT")

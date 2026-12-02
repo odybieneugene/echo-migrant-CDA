@@ -45,6 +45,10 @@ public class Utilisateur implements UserDetails {
     @Column(name = "photo")
     private String photo;
 
+    /** Adresse confirmée par le lien reçu (V10). Une inscription démarre à false ; sans ça, pas de commentaire. */
+    @Column(name = "email_verifie", nullable = false)
+    private boolean emailVerifie = true;
+
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(
         name = "utilisateur_role",

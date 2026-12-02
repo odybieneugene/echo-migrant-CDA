@@ -14,6 +14,9 @@ spring:
       hibernate:
         format_sql: false
 
+  mail:
+    host: ${MAIL_HOST}
+
 server:
   # Derrière un reverse proxy (nginx) : prendre en compte X-Forwarded-Proto/Host (HTTPS)
   forward-headers-strategy: framework
@@ -22,6 +25,9 @@ server:
     include-stacktrace: never
 
 app:
+  site-url: ${SITE_URL}
+  email:
+    expediteur: ${MAIL_FROM}
   cors:
     # Front et API servis sur le même domaine via nginx : CORS ne sert qu'en cas d'appel depuis un autre domaine
     allowed-origins: ${CORS_ORIGINS}

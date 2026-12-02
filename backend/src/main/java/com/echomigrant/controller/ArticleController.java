@@ -1,5 +1,6 @@
 package com.echomigrant.controller;
 
+import java.util.Map;
 import com.echomigrant.dto.ArticleRequest;
 import com.echomigrant.dto.ArticleResponse;
 import com.echomigrant.dto.PageResponse;
@@ -40,13 +41,30 @@ public class ArticleController {
                                                     @RequestParam(required = false) String q,
                                                     @RequestParam(defaultValue = "0") int page,
                                                     @RequestParam(defaultValue = "12") int taille) {
-        if (page < 0) {
-            throw new BadRequestException("Le numéro de page commence à 0");
-        }
-        if (taille < 1 || taille > TAILLE_MAX) {
-            throw new BadRequestException("La taille de page doit être comprise entre 1 et " + TAILLE_MAX);
-        }
+        verifierPagination(page, taille);
         return articleService.rechercherPublies(categorie, q, page, taille);
+    }
+
+    // GET /api/articles/admin/recherche?statut=brouillon&auteur=moi&q=texte&page=0&taille=20 -> liste du dashboard
+    @GetMapping("/admin/recherche")
+    @PreAuthorize("hasAnyRole('ADMIN','JOURNALISTE','REDACTEUR')")
+    public PageResponse<ArticleResponse> rechercheAdmin(
+        @RequestParam(required = false) String statut,
+        @RequestParam(required = false) String auteur,
+        @RequestParam(required = false) String q,
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "20") int taille,
+        @AuthenticationPrincipal Utilisateur utilisateur
+    ) {
+        verifierPagination(page, taille);
+        return articleService.rechercherAdmin(statut, "moi".equals(auteur), q, page, taille, utilisateur);
+    }
+
+    // GET /api/articles/admin/compteurs -> nombres par vue + brouillons à finir (pastille du menu)
+    @GetMapping("/admin/compteurs")
+    @PreAuthorize("hasAnyRole('ADMIN','JOURNALISTE','REDACTEUR')")
+    public Map<String, Long> compteursAdmin(@AuthenticationPrincipal Utilisateur utilisateur) {
+        return articleService.compteurs(utilisateur);
     }
 
     // GET /api/articles/admin -> dashboard : tous les articles (brouillons + publiés)
@@ -98,5 +116,14 @@ public class ArticleController {
     public ResponseEntity<Void> destroy(@PathVariable Long id) {
         articleService.delete(id);
         return ResponseEntity.noContent().build();
+    }
+
+    private static void verifierPagination(int page, int taille) {
+        if (page < 0) {
+            throw new BadRequestException("Le numéro de page commence à 0");
+        }
+        if (taille < 1 || taille > TAILLE_MAX) {
+            throw new BadRequestException("La taille de page doit être comprise entre 1 et " + TAILLE_MAX);
+        }
     }
 }

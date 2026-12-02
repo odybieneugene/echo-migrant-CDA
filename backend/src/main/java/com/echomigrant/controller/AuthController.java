@@ -1,5 +1,10 @@
 package com.echomigrant.controller;
 
+import java.util.Map;
+import com.echomigrant.service.JetonEmailService;
+import com.echomigrant.dto.auth.ReinitialisationRequest;
+import com.echomigrant.dto.auth.JetonRequest;
+import com.echomigrant.dto.auth.EmailRequest;
 import com.echomigrant.dto.UtilisateurDto;
 import com.echomigrant.dto.auth.AuthResponse;
 import com.echomigrant.dto.auth.ChangementMotDePasseRequest;
@@ -34,6 +39,7 @@ public class AuthController {
 
     private final AuthService authService;
     private final SessionService sessionService;
+    private final JetonEmailService jetonEmailService;
     private final SessionCookie sessionCookie;
 
     /** Préfixe des URLs de fichiers envoyés (photos de profil) : voir app.uploads.base-url. */
@@ -41,8 +47,8 @@ public class AuthController {
     private String uploadsBaseUrl;
 
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
-        SessionOuverte session = authService.register(request);
+    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request, HttpServletRequest http) {
+        SessionOuverte session = authService.register(request, http.getRemoteAddr());
         return ResponseEntity.status(HttpStatus.CREATED)
             .header(HttpHeaders.SET_COOKIE, sessionCookie.poser(session).toArray(String[]::new))
             .body(session.toResponse());
@@ -82,6 +88,29 @@ public class AuthController {
         return ResponseEntity.noContent()
             .header(HttpHeaders.SET_COOKIE, sessionCookie.effacer().toArray(String[]::new))
             .build();
+    }
+
+    /** Mot de passe oublié : toujours la même réponse, qu'un compte existe ou non avec cet email. */
+    @PostMapping("/mot-de-passe-oublie")
+    public ResponseEntity<Map<String, String>> motDePasseOublie(@Valid @RequestBody EmailRequest request,
+                                                               HttpServletRequest http) {
+        jetonEmailService.demanderReinitialisation(request.email(), http.getRemoteAddr());
+        return ResponseEntity.ok(Map.of("message",
+            "Si un compte existe avec cet email, un lien de réinitialisation vient d'y être envoyé."));
+    }
+
+    /** Nouveau mot de passe grâce au lien reçu ; toutes les sessions sont fermées (se reconnecter ensuite). */
+    @PostMapping("/reinitialiser-mot-de-passe")
+    public ResponseEntity<Map<String, String>> reinitialiser(@Valid @RequestBody ReinitialisationRequest request) {
+        jetonEmailService.reinitialiser(request.jeton(), request.nouveauMotDePasse());
+        return ResponseEntity.ok(Map.of("message", "Mot de passe modifié. Vous pouvez vous connecter."));
+    }
+
+    /** Confirmation de l'adresse email (lien reçu à l'inscription). */
+    @PostMapping("/verifier-email")
+    public ResponseEntity<Map<String, String>> verifierEmail(@Valid @RequestBody JetonRequest request) {
+        jetonEmailService.verifierEmail(request.jeton());
+        return ResponseEntity.ok(Map.of("message", "Adresse email confirmée."));
     }
 
     // /api/auth/** est public dans SecurityConfig (register, login) : les routes qui exigent

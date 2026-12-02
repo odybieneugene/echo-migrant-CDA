@@ -39,39 +39,21 @@ class AccesRessourcesIntegrationTest {
     @Autowired private UtilisateurRepository utilisateurRepository;
 
     @Test
-    void abonnementDUnAutre_lecture_403() throws Exception {
-        String tokenProprietaire = inscrire("proprio.abo.lecture@example.com");
-        String tokenAutre = inscrire("autre.abo.lecture@example.com");
-        long abonnementId = creerAbonnement(tokenProprietaire);
-
-        mockMvc.perform(get("/api/abonnements/" + abonnementId).header("Authorization", "Bearer " + tokenAutre))
-            .andExpect(status().isForbidden())
-            .andExpect(jsonPath("$.status").value(403))
-            .andExpect(jsonPath("$.message").value("Vous n'avez pas accès à cet abonnement"));
-    }
-
-    @Test
-    void abonnementDUnAutre_suppression_403() throws Exception {
-        String tokenProprietaire = inscrire("proprio.abo.suppr@example.com");
-        String tokenAutre = inscrire("autre.abo.suppr@example.com");
-        long abonnementId = creerAbonnement(tokenProprietaire);
-
-        mockMvc.perform(delete("/api/abonnements/" + abonnementId).header("Authorization", "Bearer " + tokenAutre))
-            .andExpect(status().isForbidden());
-
-        // Le propriétaire, lui, y a toujours accès : l'abonnement n'a pas été supprimé
-        mockMvc.perform(get("/api/abonnements/" + abonnementId).header("Authorization", "Bearer " + tokenProprietaire))
-            .andExpect(status().isOk());
-    }
-
-    @Test
-    void sonPropreAbonnement_lecture_200() throws Exception {
-        String token = inscrire("proprio.abo.ok@example.com");
-        long abonnementId = creerAbonnement(token);
-
-        mockMvc.perform(get("/api/abonnements/" + abonnementId).header("Authorization", "Bearer " + token))
+    void ping_public_verifieLaBase() throws Exception {
+        mockMvc.perform(get("/api/ping"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.id").value(abonnementId));
+            .andExpect(jsonPath("$.statut").value("ok"));
+    }
+
+    @Test
+    void donsEtAbonnements_sansPaiement_nExistentPlus() throws Exception {
+        // Ces routes enregistraient un don ou un abonnement sans aucun paiement : retirées
+        String token = inscrire("dons.retires@example.com");
+        for (String route : new String[] {"/api/dons", "/api/abonnements", "/api/medias", "/api/auteurs"}) {
+            mockMvc.perform(post(route).header("Authorization", "Bearer " + token)
+                    .contentType("application/json").content("{\"montant\": 50}"))
+                .andExpect(status().isNotFound());
+        }
     }
 
     @Test
@@ -92,20 +74,6 @@ class AccesRessourcesIntegrationTest {
         mockMvc.perform(get("/api/utilisateurs").header("Authorization", "Bearer " + token))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.message").value("Accès refusé : rôle insuffisant"));
-    }
-
-    private long creerAbonnement(String token) throws Exception {
-        String body = mockMvc.perform(post("/api/abonnements")
-                .header("Authorization", "Bearer " + token)
-                .contentType("application/json")
-                .content(objectMapper.writeValueAsString(Map.of(
-                    "type", "mensuel",
-                    "montant", 5,
-                    "dateDebut", LocalDate.now().toString(),
-                    "dateFin", LocalDate.now().plusMonths(1).toString()))))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return objectMapper.readTree(body).get("id").asLong();
     }
 
     private Long creerCommentaireDeLAdmin() {

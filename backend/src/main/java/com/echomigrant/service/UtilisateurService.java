@@ -1,5 +1,7 @@
 package com.echomigrant.service;
 
+import com.echomigrant.repository.CommentaireRepository;
+import com.echomigrant.repository.ArticleRepository;
 import com.echomigrant.dto.CreationUtilisateurRequest;
 import com.echomigrant.dto.UtilisateurDto;
 import com.echomigrant.entity.Role;
@@ -33,6 +35,8 @@ public class UtilisateurService {
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
     private final FileStorageService fileStorageService;
+    private final CommentaireRepository commentaireRepository;
+    private final ArticleRepository articleRepository;
 
     @Value("${app.uploads.base-url}")
     private String uploadsBaseUrl;
@@ -101,6 +105,35 @@ public class UtilisateurService {
         if (cible.hasRole(Role.ADMIN)) {
             verifierQuIlResteUnAutreAdmin();
         }
+        supprimer(cible);
+    }
+
+    /**
+     * Suppression de son propre compte (RGPD), mot de passe redemandé. Le dernier administrateur ne
+     * peut pas partir : il doit d'abord nommer un autre admin.
+     */
+    @Transactional
+    public void supprimerSonCompte(Long id, String motDePasse) {
+        Utilisateur moi = getOrThrow(id);
+        if (!passwordEncoder.matches(motDePasse, moi.getPassword())) {
+            // 400 et non 401 : la personne est connectée, c'est sa saisie qui est fausse
+            throw new BadRequestException("Mot de passe incorrect");
+        }
+        if (moi.hasRole(Role.ADMIN)) {
+            verifierQuIlResteUnAutreAdmin();
+        }
+        supprimer(moi);
+    }
+
+    /**
+     * Les commentaires de la personne sont supprimés ; ses articles restent, sans auteur. Les
+     * contraintes PostgreSQL (ON DELETE CASCADE / SET NULL) le feraient aussi : c'est fait ici
+     * explicitement pour ne pas en dépendre (la base H2 des tests ne les a pas).
+     */
+    private void supprimer(Utilisateur cible) {
+        commentaireRepository.supprimerDeLUtilisateur(cible.getId());
+        articleRepository.retirerAuteur(cible.getId());
+        articleRepository.retirerCoRedacteur(cible.getId());
         utilisateurRepository.delete(cible);
         fileStorageService.deleteImage(cible.getPhoto());
     }

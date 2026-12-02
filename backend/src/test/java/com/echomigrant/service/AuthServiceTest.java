@@ -33,6 +33,8 @@ class AuthServiceTest {
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private AuthenticationManager authenticationManager;
     @Mock private SessionService sessionService;
+    @Mock private com.echomigrant.security.LimiteurFrequence limiteurFrequence;
+    @Mock private JetonEmailService jetonEmailService;
 
     @InjectMocks
     private AuthService authService;
@@ -59,11 +61,14 @@ class AuthServiceTest {
         when(sessionService.ouvrir(any(Utilisateur.class))).thenAnswer(inv -> new SessionOuverte(
             "fake-jwt-token", Instant.now(), "fake-refresh", Instant.now(), UtilisateurDto.from(inv.getArgument(0), "")));
 
-        SessionOuverte response = authService.register(request);
+        SessionOuverte response = authService.register(request, "203.0.113.1");
 
         assertThat(response.jetonAcces()).isEqualTo("fake-jwt-token");
         assertThat(response.user().email()).isEqualTo("ody@example.com");
         assertThat(response.user().roles()).contains(Role.LECTEUR);
+        // Nouvelle inscription : adresse à confirmer, lien envoyé
+        assertThat(response.user().emailVerifie()).isFalse();
+        verify(jetonEmailService).envoyerVerification(any(Utilisateur.class));
         verify(utilisateurRepository).save(any(Utilisateur.class));
     }
 
@@ -72,7 +77,7 @@ class AuthServiceTest {
         RegisterRequest request = new RegisterRequest("Nom", "Prenom", "existe@example.com", "secret123");
         when(utilisateurRepository.existsByEmail(request.email())).thenReturn(true);
 
-        assertThatThrownBy(() -> authService.register(request))
+        assertThatThrownBy(() -> authService.register(request, "203.0.113.1"))
             .isInstanceOf(BadRequestException.class)
             .hasMessageContaining("existe déjà");
 

@@ -20,6 +20,13 @@ spring:
 app:
   uploads:
     dir: target/test-uploads   # les images envoyées par les tests ne polluent pas backend/uploads
+  # Les tests créent beaucoup de comptes depuis la même adresse : limites relevées
+  # (LimiteurFrequence a ses propres tests unitaires)
+  limites:
+    inscription-par-ip: 100000
+    commentaires-par-compte: 100000
+    newsletter-par-ip: 100000
+    mot-de-passe-oublie-par-ip: 100000
   jwt:
     secret: test-secret-key-not-for-production-use-only-in-unit-tests-0123456789
     expiration-ms: 3600000

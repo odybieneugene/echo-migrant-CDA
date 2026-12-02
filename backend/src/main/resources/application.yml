@@ -22,6 +22,20 @@ spring:
     locations: classpath:db/migration
     baseline-on-migrate: true
 
+  # Envoi des emails (liens de confirmation, mot de passe oublié, newsletter). Sans MAIL_HOST (développement),
+  # les emails sont seulement écrits dans les logs (EnvoiEmailService) ; la production exige un serveur SMTP.
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${MAIL_STARTTLS:true}
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+
   servlet:
     multipart:
       max-file-size: 5MB
@@ -31,6 +45,18 @@ server:
   port: ${SERVER_PORT:8081}
 
 app:
+  # Adresse publique du site, pour les liens des emails
+  site-url: ${SITE_URL:http://localhost:4300}
+  email:
+    expediteur: ${MAIL_FROM:Echo Migrant <no-reply@echomigrant.local>}
+  # Anti-spam (LimiteurFrequence) : nombre maximal d'actions par période
+  limites:
+    inscription-par-ip: ${LIMITE_INSCRIPTIONS_IP:5}                     # par heure
+    commentaires-par-compte: ${LIMITE_COMMENTAIRES:10}                  # par 10 minutes
+    newsletter-par-ip: ${LIMITE_NEWSLETTER_IP:10}                       # par heure
+    mot-de-passe-oublie-par-ip: ${LIMITE_OUBLI_IP:5}                    # par heure
+    mot-de-passe-oublie-par-email: ${LIMITE_OUBLI_EMAIL:3}              # par heure (refus silencieux)
+    renvoi-verification-par-compte: ${LIMITE_RENVOI_VERIFICATION:3}     # par heure
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:4300}
   jwt:

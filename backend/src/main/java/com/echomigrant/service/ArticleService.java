@@ -1,5 +1,8 @@
 package com.echomigrant.service;
 
+import java.util.Map;
+import java.util.LinkedHashMap;
+import jakarta.persistence.criteria.JoinType;
 import com.echomigrant.dto.ArticleRequest;
 import com.echomigrant.dto.ArticleResponse;
 import com.echomigrant.dto.PageResponse;
@@ -60,14 +63,7 @@ public class ArticleService {
         if (categorieId != null) {
             spec = spec.and((root, query, cb) -> cb.equal(root.get("categorie").get("id"), categorieId));
         }
-        if (recherche != null) {
-            for (String mot : Article.normaliser(recherche).trim().split("\\s+")) {
-                if (!mot.isEmpty()) {
-                    String motif = "%" + echapperLike(mot) + "%";
-                    spec = spec.and((root, query, cb) -> cb.like(root.get("texteRecherche"), motif, '\\'));
-                }
-            }
-        }
+        spec = spec.and(contientLesMots(recherche));
         Sort tri = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
         return PageResponse.from(articleRepository.findAll(spec, PageRequest.of(page, taille, tri))
             .map(a -> ArticleResponse.from(a, uploadsBaseUrl)));
@@ -76,6 +72,68 @@ public class ArticleService {
     /** « 100% » doit chercher le caractère %, pas « n'importe quoi » : on échappe les jokers de LIKE. */
     private static String echapperLike(String mot) {
         return mot.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+
+    /**
+     * Liste du dashboard, paginée côté serveur : tous les articles (brouillons compris), filtrés par
+     * statut (sans statut = brouillon), par auteur (« mes articles ») et par texte (titre et résumé).
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<ArticleResponse> rechercherAdmin(String statut, boolean mesArticles, String recherche,
+                                                         int page, int taille, Utilisateur utilisateur) {
+        Specification<Article> spec = (root, query, cb) -> cb.conjunction();
+        if (statut != null && !statut.isBlank()) {
+            spec = spec.and(aLeStatut(statut.trim()));
+        }
+        if (mesArticles) {
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("utilisateur").get("id"), utilisateur.getId()));
+        }
+        spec = spec.and(contientLesMots(recherche));
+        Sort tri = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
+        return PageResponse.from(articleRepository.findAll(spec, PageRequest.of(page, taille, tri))
+            .map(a -> ArticleResponse.from(a, uploadsBaseUrl)));
+    }
+
+    /**
+     * Nombre d'articles par vue du dashboard (Tous, Mes articles, Publiés, Brouillons, Archivés) et
+     * « brouillons à finir » pour la pastille du menu : tous pour admin et journaliste, les siens pour un rédacteur.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Long> compteurs(Utilisateur utilisateur) {
+        Specification<Article> miens = (root, query, cb) -> cb.equal(root.get("utilisateur").get("id"), utilisateur.getId());
+        boolean relitTout = utilisateur.hasRole(Role.ADMIN) || utilisateur.hasRole(Role.JOURNALISTE);
+        Map<String, Long> resultat = new LinkedHashMap<>();
+        resultat.put("tous", articleRepository.count());
+        resultat.put("moi", articleRepository.count(miens));
+        for (String statut : List.of("publie", "brouillon", "archive")) {
+            resultat.put(statut, articleRepository.count(aLeStatut(statut)));
+        }
+        resultat.put("brouillonsAFinir", relitTout ? resultat.get("brouillon")
+            : articleRepository.count(miens.and(aLeStatut("brouillon"))));
+        return resultat;
+    }
+
+    /** Statut donné ; « brouillon » inclut les articles sans statut (règle de l'API). */
+    private static Specification<Article> aLeStatut(String statut) {
+        return (root, query, cb) -> {
+            var jointure = root.join("statut", JoinType.LEFT);
+            var egal = cb.equal(jointure.get("nom"), statut);
+            return STATUT_PAR_DEFAUT.equals(statut) ? cb.or(egal, cb.isNull(jointure.get("id"))) : egal;
+        };
+    }
+
+    /** Tous les mots de la recherche dans le titre ou le résumé (sans accents ni majuscules). */
+    private static Specification<Article> contientLesMots(String recherche) {
+        Specification<Article> spec = (root, query, cb) -> cb.conjunction();
+        if (recherche != null) {
+            for (String mot : Article.normaliser(recherche).trim().split("\\s+")) {
+                if (!mot.isEmpty()) {
+                    String motif = "%" + echapperLike(mot) + "%";
+                    spec = spec.and((root, query, cb) -> cb.like(root.get("texteRecherche"), motif, '\\'));
+                }
+            }
+        }
+        return spec;
     }
 
     @Transactional(readOnly = true)

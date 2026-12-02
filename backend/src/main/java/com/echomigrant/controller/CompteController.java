@@ -1,5 +1,12 @@
 package com.echomigrant.controller;
 
+import java.util.Map;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpHeaders;
+import jakarta.validation.Valid;
+import com.echomigrant.service.JetonEmailService;
+import com.echomigrant.security.SessionCookie;
+import com.echomigrant.dto.SuppressionCompteRequest;
 import com.echomigrant.dto.UtilisateurDto;
 import com.echomigrant.entity.Utilisateur;
 import com.echomigrant.service.UtilisateurService;
@@ -20,6 +27,28 @@ import org.springframework.web.multipart.MultipartFile;
 public class CompteController {
 
     private final UtilisateurService utilisateurService;
+    private final JetonEmailService jetonEmailService;
+    private final SessionCookie sessionCookie;
+
+    /**
+     * Supprime son propre compte (droit à l'effacement) après avoir redemandé le mot de passe.
+     * Ses commentaires sont supprimés ; ses articles restent, sans auteur. Les cookies sont effacés.
+     */
+    @DeleteMapping
+    public ResponseEntity<Void> supprimerSonCompte(@Valid @RequestBody SuppressionCompteRequest request,
+                                                   @AuthenticationPrincipal Utilisateur utilisateur) {
+        utilisateurService.supprimerSonCompte(utilisateur.getId(), request.motDePasse());
+        return ResponseEntity.noContent()
+            .header(HttpHeaders.SET_COOKIE, sessionCookie.effacer().toArray(String[]::new))
+            .build();
+    }
+
+    /** Renvoie le lien de confirmation de l'adresse email. */
+    @PostMapping("/verification-email")
+    public ResponseEntity<Map<String, String>> renvoyerVerification(@AuthenticationPrincipal Utilisateur utilisateur) {
+        jetonEmailService.renvoyerVerification(utilisateur.getId());
+        return ResponseEntity.ok(Map.of("message", "Un nouveau lien vient d'être envoyé à " + utilisateur.getEmail() + "."));
+    }
 
     // POST /api/compte/photo (multipart, champ "photo") -> remplace la photo de profil
     @PostMapping("/photo")

@@ -1,5 +1,7 @@
 package com.echomigrant.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
+import com.echomigrant.dto.auth.JetonRequest;
 import com.echomigrant.dto.InscriptionNewsletterDto;
 import com.echomigrant.dto.NewsletterRequest;
 import com.echomigrant.service.NewsletterService;
@@ -21,9 +23,17 @@ public class NewsletterController {
 
     /** Public (route ouverte dans SecurityConfig). Toujours 200, que l'email soit nouveau ou déjà inscrit. */
     @PostMapping
-    public ResponseEntity<Map<String, String>> inscrire(@Valid @RequestBody NewsletterRequest request) {
-        newsletterService.inscrire(request.email());
+    public ResponseEntity<Map<String, String>> inscrire(@Valid @RequestBody NewsletterRequest request,
+                                                        HttpServletRequest http) {
+        newsletterService.inscrire(request.email(), http.getRemoteAddr());
         return ResponseEntity.ok(Map.of("message", "Inscription à la newsletter enregistrée"));
+    }
+
+    /** Public : lien de désinscription des emails. Même réponse si le lien a déjà servi. */
+    @PostMapping("/desinscription")
+    public ResponseEntity<Map<String, String>> desinscrire(@Valid @RequestBody JetonRequest request) {
+        newsletterService.desinscrire(request.jeton());
+        return ResponseEntity.ok(Map.of("message", "Vous êtes désinscrit de la newsletter."));
     }
 
     @GetMapping

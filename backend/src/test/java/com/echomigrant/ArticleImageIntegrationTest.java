@@ -63,13 +63,30 @@ class ArticleImageIntegrationTest {
 
         MockMultipartFile data = new MockMultipartFile("data", "", "application/json",
             objectMapper.writeValueAsBytes(Map.of("titre", "Article dont on change l'image")));
-        MockMultipartFile image = new MockMultipartFile("image", "nouvelle.png", "image/png", new byte[]{1, 2, 3});
+        // Vrai début de fichier PNG : le type est reconnu au contenu, pas au nom
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0};
+        MockMultipartFile image = new MockMultipartFile("image", "nouvelle.png", "image/png", png);
 
         mockMvc.perform(multipart(HttpMethod.PUT, "/api/articles/" + id)
                 .file(data).file(image)
                 .header("Authorization", "Bearer " + token))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.imageCouverture").value(endsWith(".png")));
+    }
+
+    @Test
+    void scriptRenommeEnJpg_refuse() throws Exception {
+        Long id = creerArticlePublie("Article visé par un faux JPG", UNSPLASH);
+        MockMultipartFile data = new MockMultipartFile("data", "", "application/json",
+            objectMapper.writeValueAsBytes(Map.of("titre", "Article visé par un faux JPG")));
+        MockMultipartFile image = new MockMultipartFile("image", "photo.jpg", "image/jpeg",
+            "<svg onload=alert(1)>".getBytes());
+
+        mockMvc.perform(multipart(HttpMethod.PUT, "/api/articles/" + id)
+                .file(data).file(image)
+                .header("Authorization", "Bearer " + connecterAdmin()))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Format d'image non supporté")));
     }
 
     private Long creerArticlePublie(String titre, String image) {
