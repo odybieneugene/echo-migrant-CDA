@@ -1,7 +1,7 @@
 import { environment } from '../../../environments/environment';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, UrlTree } from '@angular/router';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AdminLayoutComponent } from './admin-layout.component';
 import { AppComponent } from '../../app.component';
@@ -19,7 +19,7 @@ describe('Administration façon WordPress', () => {
     connecter(roles);
     TestBed.configureTestingModule({
       imports: [AdminLayoutComponent],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()]
+      providers: [provideRouter([]), provideHttpClient(withXhr()), provideHttpClientTesting()]
     });
     const fixture = TestBed.createComponent(AdminLayoutComponent);
     fixture.detectChanges();
@@ -48,26 +48,22 @@ describe('Administration façon WordPress', () => {
     expect(liensDuMenu(element)).toEqual(['Tableau de bord', 'Articles', 'Profil', 'Voir le site']); // ni Commentaires
   });
 
-  it('pastille des brouillons : tous pour le journaliste, seulement les siens pour un rédacteur', () => {
-    const articles = [
-      { id: 1, statut: { id: 1, nom: 'brouillon' }, auteurId: 1 },
-      { id: 2, statut: { id: 1, nom: 'brouillon' }, auteurId: 2 },
-      { id: 3, auteurId: 2 }, // sans statut = brouillon
-      { id: 4, statut: { id: 2, nom: 'publie' }, auteurId: 1 }
-    ];
-    for (const [role, attendu] of [['journaliste', '3'], ['redacteur', '1']]) {
-      TestBed.resetTestingModule();
-      const fixture = creer([role]);
-      TestBed.inject(HttpTestingController).expectOne(`${environment.apiUrl}/articles/admin`).flush(articles);
-      fixture.detectChanges();
-      const pastille = fixture.nativeElement.querySelector('#adm-menu .adm-pastille') as HTMLElement | null;
-      expect(pastille?.textContent?.trim().split(' ')[0]).withContext(role).toBe(attendu);
-    }
+  /** Compteurs renvoyés par l'API : c'est elle qui choisit les brouillons à compter selon le rôle. */
+  function compteurs(brouillonsAFinir: number) {
+    return { tous: 4, moi: 2, publie: 1, brouillon: 3, archive: 0, brouillonsAFinir };
+  }
+
+  it("pastille des brouillons : le nombre de brouillons à finir donné par l'API", () => {
+    const fixture = creer(['redacteur']);
+    TestBed.inject(HttpTestingController).expectOne(`${environment.apiUrl}/articles/admin/compteurs`).flush(compteurs(1));
+    fixture.detectChanges();
+    const pastille = fixture.nativeElement.querySelector('#adm-menu .adm-pastille') as HTMLElement | null;
+    expect(pastille?.textContent?.trim().split(' ')[0]).toBe('1');
   });
 
   it('pas de pastille sans brouillon', () => {
     const fixture = creer(['admin']);
-    TestBed.inject(HttpTestingController).expectOne(`${environment.apiUrl}/articles/admin`).flush([]);
+    TestBed.inject(HttpTestingController).expectOne(`${environment.apiUrl}/articles/admin/compteurs`).flush(compteurs(0));
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.adm-pastille')).toBeNull();
   });
@@ -88,7 +84,7 @@ describe('Administration façon WordPress', () => {
 
   it("adminGuard : un non-admin est renvoyé à l'accueil du dashboard", () => {
     connecter(['redacteur']);
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient()] });
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(withXhr())] });
     const resultat = TestBed.runInInjectionContext(() => adminGuard({} as never, {} as never));
     expect(resultat instanceof UrlTree).toBeTrue();
     expect(TestBed.inject(Router).serializeUrl(resultat as UrlTree)).toBe('/dashboard');

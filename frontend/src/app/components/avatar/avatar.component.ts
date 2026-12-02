@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 
 /**
  * Couleurs de fond des avatars à initiales : toutes assez foncées pour un texte blanc lisible
@@ -38,6 +38,7 @@ export function couleurAvatar(cle: string): string {
             [style.background-color]="couleur">{{ lettres }}</span>
     }
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [`
     :host { display: inline-flex; flex-shrink: 0; }
     .em-avatar { border-radius: 50%; object-fit: cover; display: inline-flex; }

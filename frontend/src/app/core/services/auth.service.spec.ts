@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
@@ -10,7 +10,7 @@ describe('AuthService', () => {
   afterEach(() => localStorage.clear());
 
   function creerService(): { service: AuthService; http: HttpTestingController } {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(withXhr()), provideHttpClientTesting()] });
     return { service: TestBed.inject(AuthService), http: TestBed.inject(HttpTestingController) };
   }
 

@@ -1,5 +1,5 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+
 import { IsActiveMatchOptions, Params, RouterLink, RouterLinkActive, Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { AvatarComponent } from '../avatar/avatar.component';
@@ -31,11 +31,11 @@ function normaliser(nom: string): string {
 }
 
 @Component({
-  selector: 'app-navbar',
-  standalone: true,
-  imports: [CommonModule, RouterLink, RouterLinkActive, AvatarComponent],
-  templateUrl: './navbar.component.html',
-  styleUrl: './navbar.component.scss'
+    selector: 'app-navbar',
+    imports: [RouterLink, RouterLinkActive, AvatarComponent],
+    templateUrl: './navbar.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrl: './navbar.component.scss'
 })
 export class NavbarComponent implements OnInit {
   /** Rubriques affichées ; recalculées quand les catégories arrivent de l'API. */

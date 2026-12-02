@@ -1,13 +1,13 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
+
 import { HttpErrorResponse } from '@angular/common/http';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { Utilisateur } from '../../core/models/models';
 import { UtilisateurService } from '../../core/services/utilisateur.service';
 import { AuthService } from '../../core/services/auth.service';
-import { AvatarComponent } from '../avatar/avatar.component';
-import { verifierPhoto } from '../avatar/verifier-photo';
+import { AvatarComponent } from '../../components/avatar/avatar.component';
+import { verifierPhoto } from '../../components/avatar/verifier-photo';
 
 /** Rôles fixes posés par les migrations, du plus élevé au plus simple. */
 export const ROLES = [
@@ -23,10 +23,10 @@ export const ROLES = [
  * Un compte = un rôle dans cette interface (l'API accepte plusieurs rôles).
  */
 @Component({
-  selector: 'app-dashboard-utilisateurs',
-  standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, AvatarComponent],
-  templateUrl: './dashboard-utilisateurs.component.html'
+    selector: 'app-dashboard-utilisateurs',
+    imports: [ReactiveFormsModule, AvatarComponent],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    templateUrl: './dashboard-utilisateurs.component.html'
 })
 export class DashboardUtilisateursComponent implements OnInit {
   readonly roles = ROLES;

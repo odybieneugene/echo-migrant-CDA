@@ -39,7 +39,7 @@
           @if (commentaires !== null) {
             <li>
               <a routerLink="/dashboard/commentaires">
-                <strong>{{ commentaires.length }}</strong> {{ commentaires.length > 1 ? 'commentaires' : 'commentaire' }}
+                <strong>{{ nbCommentaires }}</strong> {{ (nbCommentaires ?? 0) > 1 ? 'commentaires' : 'commentaire' }}
               </a>
             </li>
           }
@@ -79,14 +79,14 @@
         @if (commentaires !== null) {
           <h3 class="adm-sous-titre">Commentaires récents</h3>
           <ul class="adm-liste adm-commentaires">
-            @for (commentaire of commentaires.slice(0, 5); track commentaire.id) {
+            @for (commentaire of commentaires; track commentaire.id) {
               <li>
                 <app-avatar [prenom]="prenom(commentaire.utilisateurNomComplet)" [nom]="nom(commentaire.utilisateurNomComplet)"
                             [photoUrl]="commentaire.utilisateurPhotoUrl" [taille]="36"></app-avatar>
                 <div class="adm-commentaire-texte">
                   <div>
                     <strong>{{ commentaire.utilisateurNomComplet }}</strong> sur
-                    <a [routerLink]="['/actualites', commentaire.articleId]">{{ titreArticle(commentaire.articleId) }}</a>
+                    <a [routerLink]="['/actualites', commentaire.articleId]">{{ titreArticle(commentaire) }}</a>
                   </div>
                   <p class="adm-extrait">{{ commentaire.contenu }}</p>
                 </div>

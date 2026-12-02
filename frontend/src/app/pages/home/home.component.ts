@@ -1,5 +1,5 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+
 import { ActivatedRoute } from '@angular/router';
 import { Article } from '../../core/models/models';
 import { ArticleService } from '../../core/services/article.service';
@@ -9,10 +9,10 @@ import { FeaturedVideosComponent } from '../../components/featured-videos/featur
 import { NewsletterComponent } from '../../components/newsletter/newsletter.component';
 
 @Component({
-  selector: 'app-home',
-  standalone: true,
-  imports: [CommonModule, HeroSectionComponent, RecentArticlesComponent, FeaturedVideosComponent, NewsletterComponent],
-  templateUrl: './home.component.html'
+    selector: 'app-home',
+    imports: [HeroSectionComponent, RecentArticlesComponent, FeaturedVideosComponent, NewsletterComponent],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    templateUrl: './home.component.html'
 })
 export class HomeComponent implements OnInit {
   articles: Article[] = [];

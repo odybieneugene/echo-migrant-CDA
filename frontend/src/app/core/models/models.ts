@@ -6,6 +6,8 @@ export interface Utilisateur {
   roles: string[];
   /** URL de la photo de profil ; absente ou null -> avatar avec les initiales. */
   photoUrl?: string | null;
+  /** Adresse confirmée par le lien reçu à l'inscription (nécessaire pour commenter). Absent = inconnu. */
+  emailVerifie?: boolean;
 }
 
 /** Réponse de connexion : les jetons n'y figurent pas, ils sont dans des cookies HttpOnly illisibles par JavaScript. */
@@ -85,10 +87,32 @@ export interface Commentaire {
   id: number;
   contenu: string;
   articleId: number;
+  /** Titre de l'article commenté (liste de l'admin). */
+  articleTitre?: string;
   utilisateurId: number;
   utilisateurNomComplet: string;
   utilisateurPhotoUrl?: string | null;
   createdAt: string;
+}
+
+/** Nombre d'articles par vue du dashboard (GET /api/articles/admin/compteurs). */
+export interface CompteursArticles {
+  tous: number;
+  moi: number;
+  publie: number;
+  brouillon: number;
+  archive: number;
+  /** Brouillons à finir (pastille du menu) : tous pour admin et journaliste, les siens pour un rédacteur. */
+  brouillonsAFinir: number;
+}
+
+/** Critères de GET /api/articles/admin/recherche. `page` commence à 0. */
+export interface CriteresRechercheAdmin {
+  statut?: string | null;
+  mesArticles?: boolean;
+  q?: string | null;
+  page: number;
+  taille: number;
 }
 
 export interface InscriptionNewsletter {

@@ -1,0 +1,14 @@
+.em-legal {
+  max-width: 760px;
+
+  h2 {
+    font-size: 1.25rem;
+    margin-top: 2rem;
+  }
+
+  // Passages à remplir avant la mise en ligne : bien visibles pour ne pas les oublier
+  mark {
+    background: #fff3cd;
+    padding: 0 0.2em;
+  }
+}

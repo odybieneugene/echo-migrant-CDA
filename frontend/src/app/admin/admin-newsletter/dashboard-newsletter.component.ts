@@ -1,14 +1,14 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { InscriptionNewsletter } from '../../core/models/models';
 import { NewsletterService } from '../../core/services/newsletter.service';
 
 /** Onglet "Newsletter" du dashboard (admin) : liste des inscrits, désinscription (ex. demande RGPD). */
 @Component({
-  selector: 'app-dashboard-newsletter',
-  standalone: true,
-  imports: [CommonModule],
-  templateUrl: './dashboard-newsletter.component.html'
+    selector: 'app-dashboard-newsletter',
+    imports: [CommonModule],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    templateUrl: './dashboard-newsletter.component.html'
 })
 export class DashboardNewsletterComponent implements OnInit {
   inscriptions: InscriptionNewsletter[] = [];

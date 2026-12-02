@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { ActualitesComponent, ARTICLES_PAR_PAGE } from './actualites.component';
 import { Article, PageResponse } from '../../core/models/models';
@@ -29,7 +29,7 @@ describe('ActualitesComponent (filtres et pagination depuis l’URL)', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'actualites', component: ActualitesComponent }]),
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting()
       ]
     });

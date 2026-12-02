@@ -72,6 +72,17 @@ a.em-appli:focus-visible { border-color: #fff; color: #fff; }
   color: rgba(255, 255, 255, 0.75);
 }
 
+.em-footer-liens {
+  display: inline-flex;
+  gap: 1rem;
+  margin-left: 1rem;
+
+  a {
+    color: inherit;
+    &:hover, &:focus-visible { color: #fff; }
+  }
+}
+
 @media (max-width: 575.98px) {
   .em-footer-haut { justify-content: center; }
   .em-reseaux, .em-applis { justify-content: center; }

@@ -69,7 +69,7 @@
 
   @if (recherche) {
     <p class="small mb-2">
-      Résultats pour « <strong>{{ recherche }}</strong> » : {{ filtres.length }}
+      Résultats pour « <strong>{{ recherche }}</strong> » : {{ total }}
       · <a routerLink="." [queryParams]="{ q: null, page: null }" queryParamsHandling="merge">Effacer la recherche</a>
     </p>
   }
@@ -136,7 +136,7 @@
           </tr>
         } @empty {
           <tr><td colspan="5" class="text-center text-muted py-4">
-            {{ articles.length === 0 ? 'Aucun article pour le moment.' : 'Aucun article ne correspond.' }}
+            {{ compter('tous') === 0 ? 'Aucun article pour le moment.' : 'Aucun article ne correspond.' }}
           </td></tr>
         }
       </tbody>
@@ -145,7 +145,7 @@
 
   @if (nbPages > 1) {
     <nav class="adm-pagination" aria-label="Pages d'articles">
-      <span class="small text-muted">{{ filtres.length }} articles</span>
+      <span class="small text-muted">{{ total }} articles</span>
       <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="page <= 1" (click)="allerPage(page - 1)">‹ Précédente</button>
       <span class="small">Page {{ page }} sur {{ nbPages }}</span>
       <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="page >= nbPages" (click)="allerPage(page + 1)">Suivante ›</button>

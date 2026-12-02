@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 
 /** Petites icônes du menu d'administration (SVG en ligne : aucune ressource externe, compatible avec la CSP). */
 const ICONES: Record<string, string> = {
@@ -18,6 +18,7 @@ const ICONES: Record<string, string> = {
   standalone: true,
   template: `<svg viewBox="0 0 24 24" [attr.width]="taille" [attr.height]="taille" aria-hidden="true" focusable="false">
     <path [attr.d]="chemin" fill="currentColor"/></svg>`,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [':host { display: inline-flex; flex-shrink: 0; }']
 })
 export class AdminIconeComponent {

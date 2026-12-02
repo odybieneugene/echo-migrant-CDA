@@ -1,10 +1,10 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CompteursAdminService } from '../compteurs-admin.service';
 import { forkJoin, of, catchError, Observable } from 'rxjs';
-import { Article, Commentaire } from '../../core/models/models';
+import { Article, Commentaire, CompteursArticles } from '../../core/models/models';
 import { ArticleService } from '../../core/services/article.service';
 import { AuthService } from '../../core/services/auth.service';
 import { CommentaireService } from '../../core/services/commentaire.service';
@@ -12,36 +12,18 @@ import { UtilisateurService } from '../../core/services/utilisateur.service';
 import { NewsletterService } from '../../core/services/newsletter.service';
 import { AvatarComponent } from '../../components/avatar/avatar.component';
 
-/** Nombre d'articles par statut ; un article sans statut compte comme brouillon (règle de l'API). */
-export function compterParStatut(articles: Article[]): { publie: number; brouillon: number; archive: number } {
-  const total = { publie: 0, brouillon: 0, archive: 0 };
-  for (const article of articles) {
-    const statut = article.statut?.nom ?? 'brouillon';
-    if (statut === 'publie' || statut === 'archive') {
-      total[statut]++;
-    } else {
-      total.brouillon++;
-    }
-  }
-  return total;
-}
-
-/** Du plus récent au plus ancien (dernière modification). */
-function parDateDecroissante(a: Article, b: Article): number {
-  return (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt);
-}
-
 /**
  * Tableau de bord, sur le modèle de WordPress : « D'un coup d'œil » (chiffres clés),
  * « Activité » (publications et commentaires récents), « Brouillon rapide ».
  * Les chiffres réservés à l'admin (commentaires, comptes, newsletter) ne sont demandés qu'à l'admin.
+ * Rien n'est chargé en entier : compteurs calculés par l'API et petites pages (5 publiés, 3 brouillons, 5 commentaires).
  */
 @Component({
-  selector: 'app-admin-accueil',
-  standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, AvatarComponent],
-  templateUrl: './admin-accueil.component.html',
-  styleUrl: './admin-accueil.component.scss'
+    selector: 'app-admin-accueil',
+    imports: [CommonModule, ReactiveFormsModule, RouterLink, AvatarComponent],
+    templateUrl: './admin-accueil.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrl: './admin-accueil.component.scss'
 })
 export class AdminAccueilComponent implements OnInit {
   readonly authService = inject(AuthService);
@@ -55,12 +37,12 @@ export class AdminAccueilComponent implements OnInit {
   chargement = true;
   erreur = '';
 
-  articles: Article[] = [];
-  compteurs = { publie: 0, brouillon: 0, archive: 0 };
+  compteurs: CompteursArticles = { tous: 0, moi: 0, publie: 0, brouillon: 0, archive: 0, brouillonsAFinir: 0 };
   publiesRecents: Article[] = [];
   mesBrouillons: Article[] = [];
   /** null = chiffre non disponible (pas admin, ou erreur de chargement). */
   commentaires: Commentaire[] | null = null;
+  nbCommentaires: number | null = null;
   nbUtilisateurs: number | null = null;
   nbAbonnes: number | null = null;
 
@@ -80,14 +62,19 @@ export class AdminAccueilComponent implements OnInit {
       this.estAdmin ? requete().pipe(catchError(() => of(null))) : of(null);
 
     forkJoin({
-      articles: this.articleService.getAllAdmin(),
-      commentaires: reserveAdmin(() => this.commentaireService.getAll()),
+      compteurs: this.articleService.compteursAdmin(),
+      publies: this.articleService.rechercherAdmin({ statut: 'publie', page: 0, taille: 5 }),
+      brouillons: this.articleService.rechercherAdmin({ statut: 'brouillon', mesArticles: true, page: 0, taille: 3 }),
+      commentaires: reserveAdmin(() => this.commentaireService.pageAdmin({ page: 0, taille: 5 })),
       utilisateurs: reserveAdmin(() => this.utilisateurService.getAll()),
       abonnes: reserveAdmin(() => this.newsletterService.getAll())
     }).subscribe({
       next: (donnees) => {
-        this.majArticles(donnees.articles);
-        this.commentaires = donnees.commentaires;
+        this.majCompteurs(donnees.compteurs);
+        this.publiesRecents = donnees.publies.contenu;
+        this.mesBrouillons = donnees.brouillons.contenu;
+        this.commentaires = donnees.commentaires?.contenu ?? null;
+        this.nbCommentaires = donnees.commentaires?.totalElements ?? null;
         this.nbUtilisateurs = donnees.utilisateurs?.length ?? null;
         this.nbAbonnes = donnees.abonnes?.length ?? null;
         this.chargement = false;
@@ -99,9 +86,8 @@ export class AdminAccueilComponent implements OnInit {
     });
   }
 
-  /** Titre de l'article commenté (les commentaires ne portent que son identifiant). */
-  titreArticle(id: number): string {
-    return this.articles.find((a) => a.id === id)?.titre ?? `Article n° ${id}`;
+  titreArticle(commentaire: Commentaire): string {
+    return commentaire.articleTitre ?? `Article n° ${commentaire.articleId}`;
   }
 
   prenom(nomComplet: string): string {
@@ -125,7 +111,14 @@ export class AdminAccueilComponent implements OnInit {
       next: (article) => {
         this.enregistrement = false;
         this.brouillonRapide.reset();
-        this.majArticles([article, ...this.articles]);
+        this.mesBrouillons = [article, ...this.mesBrouillons].slice(0, 3);
+        this.majCompteurs({
+          ...this.compteurs,
+          tous: this.compteurs.tous + 1,
+          moi: this.compteurs.moi + 1,
+          brouillon: this.compteurs.brouillon + 1,
+          brouillonsAFinir: this.compteurs.brouillonsAFinir + 1
+        });
         this.messageBrouillon = { type: 'success', texte: `Brouillon « ${article.titre} » enregistré.` };
       },
       error: (err) => {
@@ -139,15 +132,8 @@ export class AdminAccueilComponent implements OnInit {
     });
   }
 
-  private majArticles(articles: Article[]): void {
-    this.pastilles.depuis(articles);
-    this.articles = articles;
-    this.compteurs = compterParStatut(articles);
-    const moi = this.authService.currentUser()?.id;
-    this.publiesRecents = articles.filter((a) => a.statut?.nom === 'publie').sort(parDateDecroissante).slice(0, 5);
-    this.mesBrouillons = articles
-      .filter((a) => (a.statut?.nom ?? 'brouillon') === 'brouillon' && a.auteurId === moi)
-      .sort(parDateDecroissante)
-      .slice(0, 3);
+  private majCompteurs(compteurs: CompteursArticles): void {
+    this.compteurs = compteurs;
+    this.pastilles.mettreAJour(compteurs);
   }
 }

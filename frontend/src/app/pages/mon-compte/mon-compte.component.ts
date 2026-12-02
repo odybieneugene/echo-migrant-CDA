@@ -1,7 +1,8 @@
-import { Component, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
+
 import { Utilisateur } from '../../core/models/models';
-import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormsModule, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { UtilisateurService } from '../../core/services/utilisateur.service';
 import { AvatarComponent } from '../../components/avatar/avatar.component';
@@ -15,15 +16,25 @@ function confirmationIdentique(group: AbstractControl): ValidationErrors | null 
 }
 
 @Component({
-  selector: 'app-mon-compte',
-  standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, AvatarComponent],
-  templateUrl: './mon-compte.component.html'
+    selector: 'app-mon-compte',
+    imports: [FormsModule, ReactiveFormsModule, AvatarComponent],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    templateUrl: './mon-compte.component.html'
 })
 export class MonCompteComponent {
   readonly authService = inject(AuthService);
   private fb = inject(FormBuilder);
   private utilisateurService = inject(UtilisateurService);
+  private router = inject(Router);
+
+  /** Rappel de confirmation de l'adresse email. */
+  renvoiEnCours = false;
+  messageRenvoi = '';
+
+  /** Suppression du compte (mot de passe redemandé). */
+  motDePasseSuppression = '';
+  suppressionEnCours = false;
+  erreurSuppression = '';
 
   /** Photo de profil : envoi en cours, et message de résultat. */
   photoEnCours = false;
@@ -79,6 +90,35 @@ export class MonCompteComponent {
   private photoEnErreur(err: { error?: { message?: string } }): void {
     this.photoEnCours = false;
     this.messagePhoto = { type: 'danger', texte: err.error?.message ?? 'Une erreur est survenue.' };
+  }
+
+  renvoyerLien(): void {
+    this.renvoiEnCours = true;
+    this.authService.renvoyerVerification().subscribe({
+      next: (res) => {
+        this.messageRenvoi = res.message;
+        this.renvoiEnCours = false;
+      },
+      error: (err) => {
+        this.messageRenvoi = err.error?.message ?? 'Envoi impossible pour le moment.';
+        this.renvoiEnCours = false;
+      }
+    });
+  }
+
+  supprimerCompte(): void {
+    if (!this.motDePasseSuppression || !confirm('Supprimer définitivement votre compte ? Cette action ne peut pas être annulée.')) {
+      return;
+    }
+    this.suppressionEnCours = true;
+    this.erreurSuppression = '';
+    this.authService.supprimerMonCompte(this.motDePasseSuppression).subscribe({
+      next: () => this.router.navigate(['/'], { state: { message: 'Votre compte a été supprimé.' } }),
+      error: (err) => {
+        this.erreurSuppression = err.error?.message ?? 'La suppression a échoué.';
+        this.suppressionEnCours = false;
+      }
+    });
   }
 
   enregistrer(): void {

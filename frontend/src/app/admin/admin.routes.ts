@@ -5,8 +5,8 @@ import { AdminAccueilComponent } from './admin-accueil/admin-accueil.component';
 import { AdminArticlesComponent } from './admin-articles/admin-articles.component';
 import { AdminArticleEditionComponent } from './admin-article-edition/admin-article-edition.component';
 import { AdminCommentairesComponent } from './admin-commentaires/admin-commentaires.component';
-import { DashboardUtilisateursComponent } from '../components/dashboard-utilisateurs/dashboard-utilisateurs.component';
-import { DashboardNewsletterComponent } from '../components/dashboard-newsletter/dashboard-newsletter.component';
+import { DashboardUtilisateursComponent } from './admin-utilisateurs/dashboard-utilisateurs.component';
+import { DashboardNewsletterComponent } from './admin-newsletter/dashboard-newsletter.component';
 import { MonCompteComponent } from '../pages/mon-compte/mon-compte.component';
 
 /**

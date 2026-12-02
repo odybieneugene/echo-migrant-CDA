@@ -23,7 +23,7 @@
             [disabled]="enCours || selection.size === 0">
       Supprimer la sélection{{ selection.size > 0 ? ' (' + selection.size + ')' : '' }}
     </button>
-    <span class="small text-muted">{{ commentaires.length }} commentaire{{ commentaires.length > 1 ? 's' : '' }} au total</span>
+    <span class="small text-muted">{{ total }} commentaire{{ total > 1 ? 's' : '' }}{{ recherche ? '' : ' au total' }}</span>
     <form class="d-flex gap-1 ms-md-auto" role="search" (ngSubmit)="rechercher()">
       <label class="visually-hidden" for="recherche-commentaires">Rechercher dans les commentaires</label>
       <input id="recherche-commentaires" type="search" class="form-control form-control-sm" name="q"
@@ -34,8 +34,8 @@
 
   @if (recherche) {
     <p class="small mb-2">
-      Résultats pour « <strong>{{ recherche }}</strong> » : {{ filtres.length }}
-      · <a routerLink="." [queryParams]="{ q: null }">Effacer la recherche</a>
+      Résultats pour « <strong>{{ recherche }}</strong> » : {{ total }}
+      · <a routerLink="." [queryParams]="{ q: null, page: null }">Effacer la recherche</a>
     </p>
   }
 
@@ -45,7 +45,7 @@
         <tr>
           <th class="adm-case">
             <input class="form-check-input" type="checkbox" aria-label="Tout sélectionner"
-                   [checked]="toutSelectionne" [disabled]="filtres.length === 0"
+                   [checked]="toutSelectionne" [disabled]="commentaires.length === 0"
                    (change)="basculerTout($any($event.target).checked)">
           </th>
           <th>Auteur</th>
@@ -55,7 +55,7 @@
         </tr>
       </thead>
       <tbody>
-        @for (commentaire of filtres; track commentaire.id) {
+        @for (commentaire of commentaires; track commentaire.id) {
           <tr [class.table-active]="selection.has(commentaire.id)">
             <td class="adm-case">
               <input class="form-check-input" type="checkbox"
@@ -72,7 +72,7 @@
             <td class="adm-texte-commentaire">
               <p class="mb-0">{{ commentaire.contenu }}</p>
               <div class="d-md-none small text-muted">
-                Sur <a [routerLink]="['/actualites', commentaire.articleId]">{{ titreArticle(commentaire.articleId) }}</a>
+                Sur <a [routerLink]="['/actualites', commentaire.articleId]">{{ titreArticle(commentaire) }}</a>
               </div>
               <div class="adm-actions-ligne">
                 <a [routerLink]="['/actualites', commentaire.articleId]" target="_blank" rel="noopener">Voir sur le site</a>
@@ -80,16 +80,24 @@
               </div>
             </td>
             <td class="d-none d-md-table-cell">
-              <a [routerLink]="['/actualites', commentaire.articleId]" target="_blank" rel="noopener">{{ titreArticle(commentaire.articleId) }}</a>
+              <a [routerLink]="['/actualites', commentaire.articleId]" target="_blank" rel="noopener">{{ titreArticle(commentaire) }}</a>
             </td>
             <td class="d-none d-lg-table-cell adm-date">{{ commentaire.createdAt | date:'dd/MM/y à HH:mm':'':'fr-FR' }}</td>
           </tr>
         } @empty {
           <tr><td colspan="5" class="text-center text-muted py-4">
-            {{ commentaires.length === 0 ? 'Aucun commentaire pour le moment.' : 'Aucun commentaire ne correspond.' }}
+            {{ recherche ? 'Aucun commentaire ne correspond.' : 'Aucun commentaire pour le moment.' }}
           </td></tr>
         }
       </tbody>
     </table>
   </div>
+
+  @if (nbPages > 1) {
+    <nav class="adm-pagination" aria-label="Pages de commentaires">
+      <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="page <= 1" (click)="allerPage(page - 1)">‹ Précédente</button>
+      <span class="small">Page {{ page }} sur {{ nbPages }}</span>
+      <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="page >= nbPages" (click)="allerPage(page + 1)">Suivante ›</button>
+    </nav>
+  }
 }

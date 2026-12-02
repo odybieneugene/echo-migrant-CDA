@@ -1,14 +1,14 @@
-import { Component, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
+
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
-  selector: 'app-login',
-  standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
-  templateUrl: './login.component.html'
+    selector: 'app-login',
+    imports: [ReactiveFormsModule, RouterLink],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    templateUrl: './login.component.html'
 })
 export class LoginComponent {
   mode: 'login' | 'register' = 'login';
@@ -62,7 +62,8 @@ export class LoginComponent {
     this.authService.register(this.registerForm.getRawValue() as {
       nom: string; prenom: string; email: string; password: string;
     }).subscribe({
-      next: () => this.router.navigate(['/']),
+      // Mon compte rappelle de confirmer l'adresse (lien envoyé par email)
+      next: () => this.router.navigate(['/mon-compte']),
       error: (err) => {
         this.errorMessage = err.error?.message || "Impossible de créer le compte";
         this.loading = false;

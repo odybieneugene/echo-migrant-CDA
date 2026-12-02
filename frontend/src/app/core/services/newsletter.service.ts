@@ -15,6 +15,11 @@ export class NewsletterService {
     return this.http.post<{ message: string }>(this.baseUrl, { email });
   }
 
+  /** Public : lien de désinscription reçu par email. */
+  desinscrire(jeton: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.baseUrl}/desinscription`, { jeton });
+  }
+
   /** Admin uniquement. */
   getAll(): Observable<InscriptionNewsletter[]> {
     return this.http.get<InscriptionNewsletter[]>(this.baseUrl);

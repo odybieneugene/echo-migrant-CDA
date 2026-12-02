@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, inject } from '@angular/core';
+import { Component, ElementRef, HostListener, inject, ChangeDetectionStrategy } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -18,11 +18,11 @@ const LIBELLES_ROLES: Record<string, string> = {
  * Le menu et le pied de page du site public sont masqués ici (voir AppComponent).
  */
 @Component({
-  selector: 'app-admin-layout',
-  standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, AvatarComponent, AdminIconeComponent],
-  templateUrl: './admin-layout.component.html',
-  styleUrl: './admin-layout.component.scss'
+    selector: 'app-admin-layout',
+    imports: [RouterOutlet, RouterLink, RouterLinkActive, AvatarComponent, AdminIconeComponent],
+    templateUrl: './admin-layout.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrl: './admin-layout.component.scss'
 })
 export class AdminLayoutComponent {
   readonly authService = inject(AuthService);

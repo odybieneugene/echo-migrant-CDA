@@ -1,13 +1,13 @@
-import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
+
 import { FormsModule, NgForm } from '@angular/forms';
 import { NewsletterService } from '../../core/services/newsletter.service';
 
 @Component({
-  selector: 'app-newsletter',
-  standalone: true,
-  imports: [CommonModule, FormsModule],
-  templateUrl: './newsletter.component.html'
+    selector: 'app-newsletter',
+    imports: [FormsModule],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    templateUrl: './newsletter.component.html'
 })
 export class NewsletterComponent {
   email = '';

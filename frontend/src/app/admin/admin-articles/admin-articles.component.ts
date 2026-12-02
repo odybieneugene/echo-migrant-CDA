@@ -1,19 +1,19 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, catchError, forkJoin, map, of } from 'rxjs';
-import { Article } from '../../core/models/models';
+import { Article, CompteursArticles } from '../../core/models/models';
 import { ArticleService } from '../../core/services/article.service';
 import { AuthService } from '../../core/services/auth.service';
-import { correspond, pluriel } from '../outils';
+import { pluriel } from '../outils';
 import { CompteursAdminService } from '../compteurs-admin.service';
 
 export type FiltreStatut = 'tous' | 'publie' | 'brouillon' | 'archive';
 export type ActionGroupee = '' | 'publie' | 'brouillon' | 'archive' | 'supprimer';
 
 const LIBELLES_STATUTS: Record<string, string> = { publie: 'Publié', brouillon: 'Brouillon', archive: 'Archivé' };
-const ARTICLES_PAR_PAGE = 20;
+export const ARTICLES_PAR_PAGE = 20;
 
 /** Statut d'un article ; sans statut = brouillon (règle de l'API). */
 export function statutDe(article: Article): string {
@@ -23,22 +23,24 @@ export function statutDe(article: Article): string {
 /**
  * Liste des articles, sur le modèle de WordPress : vues par statut avec leur nombre, « Mes articles »,
  * recherche, actions sous le titre au survol, actions groupées et pagination.
- * Les filtres sont dans l'adresse (?statut=, ?auteur=moi, ?q=, ?page=) : un lien ou « Précédent » les conserve.
+ * Filtrage et pagination sont faits par l'API (GET /api/articles/admin/recherche) : seule la page affichée
+ * est chargée, quel que soit le nombre d'articles. Les filtres sont dans l'adresse (?statut=, ?auteur=moi,
+ * ?q=, ?page= à partir de 1) : un lien ou « Précédent » les conserve.
  * Les droits sont ceux de l'API : un rédacteur ne modifie que ses articles, seuls admin et journaliste suppriment.
  */
 @Component({
-  selector: 'app-admin-articles',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
-  templateUrl: './admin-articles.component.html',
-  styleUrl: './admin-articles.component.scss'
+    selector: 'app-admin-articles',
+    imports: [CommonModule, FormsModule, RouterLink],
+    templateUrl: './admin-articles.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrl: './admin-articles.component.scss'
 })
 export class AdminArticlesComponent implements OnInit {
   private articleService = inject(ArticleService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   readonly authService = inject(AuthService);
-  private compteurs = inject(CompteursAdminService);
+  private pastilles = inject(CompteursAdminService);
 
   readonly libellesStatuts = LIBELLES_STATUTS;
   readonly vues: { valeur: FiltreStatut; libelle: string }[] = [
@@ -48,7 +50,11 @@ export class AdminArticlesComponent implements OnInit {
     { valeur: 'archive', libelle: 'Archivés' }
   ];
 
-  articles: Article[] = [];
+  /** Articles de la page affichée. */
+  visibles: Article[] = [];
+  total = 0;
+  nbPages = 1;
+  compteurs: CompteursArticles | null = null;
   loading = true;
   erreur = '';
   /** Message laissé par la page d'édition après un enregistrement (history.state), ou résultat d'une action. */
@@ -77,19 +83,35 @@ export class AdminArticlesComponent implements OnInit {
       const page = Number(params.get('page'));
       this.page = Number.isInteger(page) && page > 0 ? page : 1;
       this.selection.clear();
+      this.charger();
     });
-    this.chargerArticles();
   }
 
-  chargerArticles(): void {
+  /** Recharge la page affichée et les compteurs des vues. */
+  charger(): void {
     this.loading = true;
     this.erreur = '';
-    this.articleService.getAllAdmin().subscribe({
-      next: (articles) => {
-        this.articles = articles;
-        this.compteurs.depuis(articles);
+    forkJoin({
+      page: this.articleService.rechercherAdmin({
+        statut: this.statut === 'tous' ? null : this.statut,
+        mesArticles: this.mesArticles,
+        q: this.recherche || null,
+        page: this.page - 1,
+        taille: ARTICLES_PAR_PAGE
+      }),
+      compteurs: this.articleService.compteursAdmin()
+    }).subscribe({
+      next: ({ page, compteurs }) => {
+        this.visibles = page.contenu;
+        this.total = page.totalElements;
+        this.nbPages = Math.max(1, page.totalPages);
+        this.compteurs = compteurs;
+        this.pastilles.mettreAJour(compteurs);
         this.loading = false;
-        this.retirerSelectionDisparue();
+        // Page au-delà de la dernière (après une suppression) : on revient à la dernière page existante
+        if (this.page > this.nbPages) {
+          this.allerPage(this.nbPages);
+        }
       },
       error: (err) => {
         // Sans ce message, une erreur s'affichait comme "Aucun article pour le moment"
@@ -101,34 +123,9 @@ export class AdminArticlesComponent implements OnInit {
 
   // ---- Vues et filtres ----
 
-  get idMoi(): number | undefined {
-    return this.authService.currentUser()?.id;
-  }
-
-  /** Nombre d'articles de chaque vue (« Tous (12) | Publiés (10) | ... »), avant la recherche. */
+  /** Nombre d'articles de chaque vue (« Tous (12) | Publiés (10) | ... »), donné par l'API. */
   compter(vue: FiltreStatut | 'moi'): number {
-    if (vue === 'moi') {
-      return this.articles.filter((a) => a.auteurId === this.idMoi).length;
-    }
-    return vue === 'tous' ? this.articles.length : this.articles.filter((a) => statutDe(a) === vue).length;
-  }
-
-  /** Articles de la vue choisie, après la recherche (titre, résumé, auteur, catégorie). */
-  get filtres(): Article[] {
-    return this.articles
-      .filter((a) => this.statut === 'tous' || statutDe(a) === this.statut)
-      .filter((a) => !this.mesArticles || a.auteurId === this.idMoi)
-      .filter((a) => !this.recherche || correspond(this.recherche, a.titre, a.resume, a.auteurNomComplet, a.categorie?.nom));
-  }
-
-  get nbPages(): number {
-    return Math.max(1, Math.ceil(this.filtres.length / ARTICLES_PAR_PAGE));
-  }
-
-  /** Articles de la page courante. */
-  get visibles(): Article[] {
-    const page = Math.min(this.page, this.nbPages);
-    return this.filtres.slice((page - 1) * ARTICLES_PAR_PAGE, page * ARTICLES_PAR_PAGE);
+    return this.compteurs?.[vue] ?? 0;
   }
 
   /** Paramètres d'adresse d'une vue (on repart de la page 1, la recherche est conservée). */
@@ -166,7 +163,7 @@ export class AdminArticlesComponent implements OnInit {
 
   /** Admin et journaliste modifient tout, un rédacteur seulement ses articles. */
   peutModifier(article: Article): boolean {
-    return this.peutSupprimer() || article.auteurId === this.idMoi;
+    return this.peutSupprimer() || article.auteurId === this.authService.currentUser()?.id;
   }
 
   // ---- Sélection et actions groupées ----
@@ -182,11 +179,7 @@ export class AdminArticlesComponent implements OnInit {
 
   basculerTout(coche: boolean): void {
     for (const article of this.selectionnables) {
-      if (coche) {
-        this.selection.add(article.id);
-      } else {
-        this.selection.delete(article.id);
-      }
+      this.basculer(article, coche);
     }
   }
 
@@ -200,7 +193,7 @@ export class AdminArticlesComponent implements OnInit {
 
   appliquerActionGroupee(): void {
     const action = this.actionGroupee;
-    const choisis = this.articles.filter((a) => this.selection.has(a.id));
+    const choisis = this.visibles.filter((a) => this.selection.has(a.id));
     if (!action || choisis.length === 0) {
       return;
     }
@@ -246,7 +239,7 @@ export class AdminArticlesComponent implements OnInit {
       this.enCours = false;
       this.actionGroupee = '';
       this.selection.clear();
-      this.chargerArticles();
+      this.charger();
     });
   }
 
@@ -257,15 +250,6 @@ export class AdminArticlesComponent implements OnInit {
       case 'publie': return `${article} ${n > 1 ? 'publiés' : 'publié'}.`;
       case 'archive': return `${article} ${n > 1 ? 'archivés' : 'archivé'}.`;
       default: return `${article} ${n > 1 ? 'passés' : 'passé'} en brouillon.`;
-    }
-  }
-
-  private retirerSelectionDisparue(): void {
-    const ids = new Set(this.articles.map((a) => a.id));
-    for (const id of [...this.selection]) {
-      if (!ids.has(id)) {
-        this.selection.delete(id);
-      }
     }
   }
 

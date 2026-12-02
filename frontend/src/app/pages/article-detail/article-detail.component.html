@@ -31,10 +31,21 @@
         <section class="mt-5">
           <h4>Commentaires ({{ commentaires.length }})</h4>
 
-          @if (authService.isLoggedIn()) {
+          @if (authService.currentUser()?.emailVerifie === false) {
+            <p class="alert alert-warning">
+              Confirmez votre adresse email pour commenter : le lien est dans l'email reçu à l'inscription
+              (<a routerLink="/mon-compte">le renvoyer</a>).
+            </p>
+          } @else if (authService.isLoggedIn()) {
             <form class="mb-4" (ngSubmit)="posterCommentaire()">
-              <textarea class="form-control mb-2" rows="3" placeholder="Votre commentaire..." [(ngModel)]="nouveauCommentaire" name="commentaire" required></textarea>
-              <button type="submit" class="btn btn-primary btn-sm">Publier</button>
+              <label class="visually-hidden" for="nouveau-commentaire">Votre commentaire</label>
+              <textarea id="nouveau-commentaire" class="form-control mb-1" rows="3" placeholder="Votre commentaire..."
+                        [(ngModel)]="nouveauCommentaire" name="commentaire" maxlength="2000" required></textarea>
+              <div class="form-text mb-2">{{ nouveauCommentaire.length }} / 2000</div>
+              @if (erreurCommentaire) {
+                <div class="alert alert-danger py-2" role="alert">{{ erreurCommentaire }}</div>
+              }
+              <button type="submit" class="btn btn-primary btn-sm" [disabled]="envoiCommentaire">Publier</button>
             </form>
           } @else {
             <p class="text-muted">Connectez-vous pour laisser un commentaire.</p>

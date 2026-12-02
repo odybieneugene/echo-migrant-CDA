@@ -1,6 +1,6 @@
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CommonModule } from '@angular/common';
+
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { catchError, of, switchMap, tap } from 'rxjs';
 import { Article, NomDescription, IMAGE_ARTICLE_PAR_DEFAUT } from '../../core/models/models';
@@ -18,10 +18,10 @@ export const ARTICLES_PAR_PAGE = 12;
  * ne reçoit que les articles de la page affichée.
  */
 @Component({
-  selector: 'app-actualites',
-  standalone: true,
-  imports: [CommonModule, RouterLink],
-  templateUrl: './actualites.component.html'
+    selector: 'app-actualites',
+    imports: [RouterLink],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    templateUrl: './actualites.component.html'
 })
 export class ActualitesComponent implements OnInit {
   readonly imageParDefaut = IMAGE_ARTICLE_PAR_DEFAUT;

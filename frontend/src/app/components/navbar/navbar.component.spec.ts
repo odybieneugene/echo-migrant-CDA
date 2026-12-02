@@ -1,12 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { Component } from '@angular/core';
-import { provideHttpClient } from '@angular/common/http';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { NavbarComponent } from './navbar.component';
 
-@Component({ standalone: true, imports: [NavbarComponent], template: '<app-navbar></app-navbar>' })
+@Component({
+    imports: [NavbarComponent], changeDetection: ChangeDetectionStrategy.Eager,
+ template: '<app-navbar></app-navbar>'
+})
 class PageAvecMenu {}
 
 describe('NavbarComponent (menu de la maquette)', () => {
@@ -46,7 +49,7 @@ describe('NavbarComponent (menu de la maquette)', () => {
             { path: '', component: PageAvecMenu },
             { path: 'actualites', component: PageAvecMenu }
           ]),
-          provideHttpClient(),
+          provideHttpClient(withXhr()),
           provideHttpClientTesting()
         ]
       });

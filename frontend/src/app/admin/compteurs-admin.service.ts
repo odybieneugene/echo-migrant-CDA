@@ -1,34 +1,30 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { Article } from '../core/models/models';
+import { CompteursArticles } from '../core/models/models';
 import { ArticleService } from '../core/services/article.service';
-import { AuthService } from '../core/services/auth.service';
 
 /**
  * Pastilles du menu d'administration (comme les bulles de WordPress) : nombre de brouillons à finir.
- * Admin et journaliste voient tous les brouillons (ils relisent), un rédacteur seulement les siens.
+ * L'API le calcule selon le rôle : tous les brouillons pour admin et journaliste (ils relisent),
+ * les siens pour un rédacteur (GET /api/articles/admin/compteurs).
  *
- * Pas de requête à chaque page : le menu charge les articles une fois, puis les pages qui rechargent
- * déjà la liste (accueil, liste des articles) appellent `depuis(articles)` pour tenir la pastille à jour.
+ * Le menu charge les compteurs une fois ; les pages qui les rechargent déjà (accueil, liste des
+ * articles) appellent `mettreAJour` pour tenir la pastille à jour sans requête de plus.
  */
 @Injectable({ providedIn: 'root' })
 export class CompteursAdminService {
   private articleService = inject(ArticleService);
-  private authService = inject(AuthService);
 
   /** null tant que rien n'est chargé (pas de pastille). */
   readonly brouillons = signal<number | null>(null);
 
   charger(): void {
-    this.articleService.getAllAdmin().subscribe({
-      next: (articles) => this.depuis(articles),
+    this.articleService.compteursAdmin().subscribe({
+      next: (compteurs) => this.mettreAJour(compteurs),
       error: () => this.brouillons.set(null)
     });
   }
 
-  depuis(articles: Article[]): void {
-    const toutLeMonde = this.authService.hasAnyRole(['admin', 'journaliste']);
-    const moi = this.authService.currentUser()?.id;
-    this.brouillons.set(articles.filter((a) =>
-      (a.statut?.nom ?? 'brouillon') === 'brouillon' && (toutLeMonde || a.auteurId === moi)).length);
+  mettreAJour(compteurs: CompteursArticles): void {
+    this.brouillons.set(compteurs.brouillonsAFinir);
   }
 }

@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Commentaire } from '../models/models';
+import { Commentaire, PageResponse } from '../models/models';
 
 @Injectable({ providedIn: 'root' })
 export class CommentaireService {
@@ -14,9 +14,13 @@ export class CommentaireService {
     return this.http.get<Commentaire[]>(this.baseUrl, { params: { articleId: String(articleId) } });
   }
 
-  /** Tous les commentaires, du plus récent au plus ancien (admin uniquement). */
-  getAll(): Observable<Commentaire[]> {
-    return this.http.get<Commentaire[]>(this.baseUrl);
+  /** Tous les commentaires du site, paginés, du plus récent au plus ancien (admin uniquement). */
+  pageAdmin(criteres: { q?: string | null; page: number; taille: number }): Observable<PageResponse<Commentaire>> {
+    const params: Record<string, string> = { page: String(criteres.page), taille: String(criteres.taille) };
+    if (criteres.q) {
+      params['q'] = criteres.q;
+    }
+    return this.http.get<PageResponse<Commentaire>>(this.baseUrl, { params });
   }
 
   create(articleId: number, contenu: string): Observable<Commentaire> {

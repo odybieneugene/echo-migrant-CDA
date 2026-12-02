@@ -2,12 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { registerLocaleData } from '@angular/common';
 import localeFr from '@angular/common/locales/fr';
 import { provideRouter } from '@angular/router';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { environment } from '../../../environments/environment';
 import { Article } from '../../core/models/models';
 import { ArticleService } from '../../core/services/article.service';
-import { AdminAccueilComponent, compterParStatut } from './admin-accueil.component';
+import { AdminAccueilComponent } from './admin-accueil.component';
 
 const api = environment.apiUrl;
 registerLocaleData(localeFr, 'fr-FR'); // comme app.config.ts
@@ -28,7 +28,7 @@ describe('AdminAccueilComponent (tableau de bord)', () => {
     localStorage.setItem('echo_migrant_session_fin', String(Date.now() + 3_600_000));
     TestBed.configureTestingModule({
       imports: [AdminAccueilComponent],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()]
+      providers: [provideRouter([]), provideHttpClient(withXhr()), provideHttpClientTesting()]
     });
     const fixture = TestBed.createComponent(AdminAccueilComponent);
     const http = TestBed.inject(HttpTestingController);
@@ -36,30 +36,39 @@ describe('AdminAccueilComponent (tableau de bord)', () => {
     return { fixture, http };
   }
 
-  it('compte les articles par statut ; sans statut = brouillon', () => {
-    expect(compterParStatut([article(1, 'publie'), article(2, 'publie'), article(3, 'brouillon'), article(4, null), article(5, 'archive')]))
-      .toEqual({ publie: 2, brouillon: 2, archive: 1 });
-  });
+  const COMPTEURS = { tous: 3, moi: 1, publie: 1, brouillon: 2, archive: 0, brouillonsAFinir: 1 };
+  const page = <T>(contenu: T[]) => ({ contenu, page: 0, taille: 5, totalElements: contenu.length, totalPages: 1 });
+
+  /** Compteurs + 5 derniers publiés + 3 derniers brouillons de l'utilisateur : rien n'est chargé en entier. */
+  function repondreArticles(http: HttpTestingController, publies: Article[], brouillons: Article[]) {
+    http.expectOne(`${api}/articles/admin/compteurs`).flush(COMPTEURS);
+    const requetes = http.match((r) => r.url === `${api}/articles/admin/recherche`);
+    const pourPublies = requetes.find((r) => r.request.params.get('statut') === 'publie')!;
+    const pourBrouillons = requetes.find((r) => r.request.params.get('statut') === 'brouillon')!;
+    expect(pourPublies.request.params.get('taille')).toBe('5');
+    expect(pourBrouillons.request.params.get('auteur')).toBe('moi');
+    pourPublies.flush(page(publies));
+    pourBrouillons.flush(page(brouillons));
+  }
 
   it("rédacteur : seuls les articles sont demandés (pas les chiffres réservés à l'admin)", () => {
     const { fixture, http } = creer(['redacteur']);
-    http.expectOne(`${api}/articles/admin`).flush([article(1, 'publie'), article(2, 'brouillon', 1), article(3, 'brouillon', 99)]);
+    repondreArticles(http, [article(1, 'publie')], [article(2, 'brouillon', 1)]);
     http.verify(); // aucune requête vers commentaires, utilisateurs ou newsletter
     fixture.detectChanges();
 
     const texte: string = fixture.nativeElement.textContent;
     expect(texte).toContain('1 article publié');
     expect(texte).not.toContain('inscrit');
-    // « Vos brouillons récents » : seulement les siens
     expect(fixture.componentInstance.mesBrouillons.map((a) => a.id)).toEqual([2]);
   });
 
   it('admin : chiffres complets et commentaires récents avec le titre de l\'article', () => {
     const { fixture, http } = creer(['admin']);
-    http.expectOne(`${api}/articles/admin`).flush([article(7, 'publie')]);
-    http.expectOne(`${api}/commentaires`).flush([
-      { id: 1, contenu: 'Bravo', articleId: 7, utilisateurId: 2, utilisateurNomComplet: 'Léa Durand', createdAt: '2026-11-30T09:00:00' }
-    ]);
+    repondreArticles(http, [article(7, 'publie')], []);
+    http.expectOne((r) => r.url === `${api}/commentaires`).flush(page([
+      { id: 1, contenu: 'Bravo', articleId: 7, articleTitre: 'Article 7', utilisateurId: 2, utilisateurNomComplet: 'Léa Durand', createdAt: '2026-11-30T09:00:00' }
+    ]));
     http.expectOne(`${api}/utilisateurs`).flush([{}, {}, {}]);
     http.expectOne(`${api}/newsletter`).flush([{}, {}]);
     fixture.detectChanges();
@@ -74,7 +83,7 @@ describe('AdminAccueilComponent (tableau de bord)', () => {
 
   it("brouillon rapide : titre obligatoire, puis création d'un article sans statut (brouillon côté API)", () => {
     const { fixture, http } = creer(['journaliste']);
-    http.expectOne(`${api}/articles/admin`).flush([]);
+    repondreArticles(http, [], []);
     const composant = fixture.componentInstance;
 
     composant.enregistrerBrouillon();
@@ -89,6 +98,7 @@ describe('AdminAccueilComponent (tableau de bord)', () => {
 
     expect(composant.messageBrouillon?.type).toBe('success');
     expect(composant.mesBrouillons.map((a) => a.id)).toEqual([20]);
+    expect(composant.compteurs.brouillon).toBe(3);
     expect(composant.brouillonRapide.controls.titre.value).toBe('');
     http.verify();
   });

@@ -66,6 +66,39 @@ export class AuthService {
     return this.http.put<void>(`${environment.apiUrl}/auth/password`, { motDePasseActuel, nouveauMotDePasse });
   }
 
+  /** Envoie un lien de réinitialisation (même réponse que l'email ait un compte ou non). */
+  motDePasseOublie(email: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${environment.apiUrl}/auth/mot-de-passe-oublie`, { email });
+  }
+
+  /** Nouveau mot de passe grâce au lien reçu ; toutes les sessions sont fermées côté API. */
+  reinitialiserMotDePasse(jeton: string, nouveauMotDePasse: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${environment.apiUrl}/auth/reinitialiser-mot-de-passe`,
+      { jeton, nouveauMotDePasse }).pipe(tap(() => this.clearSession()));
+  }
+
+  /** Confirme l'adresse email (lien reçu à l'inscription), puis met à jour l'utilisateur affiché s'il est connecté. */
+  verifierEmail(jeton: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${environment.apiUrl}/auth/verifier-email`, { jeton }).pipe(
+      tap(() => {
+        const user = this.currentUserSignal();
+        if (user) {
+          this.mettreAJourUtilisateur({ ...user, emailVerifie: true });
+        }
+      })
+    );
+  }
+
+  renvoyerVerification(): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${environment.apiUrl}/compte/verification-email`, {});
+  }
+
+  /** Supprime son compte (mot de passe redemandé) ; l'API efface les cookies, on oublie la session ici. */
+  supprimerMonCompte(motDePasse: string): Observable<void> {
+    return this.http.delete<void>(`${environment.apiUrl}/compte`, { body: { motDePasse } })
+      .pipe(tap(() => this.clearSession()));
+  }
+
   /** Ferme la session ici et demande à l'API de la révoquer et d'effacer les cookies. */
   logout(): void {
     this.clearSession();

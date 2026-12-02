@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Article, ArticleRequest, CriteresRecherche, PageResponse } from '../models/models';
+import { Article, ArticleRequest, CompteursArticles, CriteresRecherche, CriteresRechercheAdmin, PageResponse } from '../models/models';
 
 @Injectable({ providedIn: 'root' })
 export class ArticleService {
@@ -27,8 +27,24 @@ export class ArticleService {
     return this.http.get<PageResponse<Article>>(`${this.baseUrl}/recherche`, { params });
   }
 
-  getAllAdmin(): Observable<Article[]> {
-    return this.http.get<Article[]>(`${this.baseUrl}/admin`);
+  /** Liste du dashboard (brouillons compris), filtrée et paginée côté serveur. */
+  rechercherAdmin(criteres: CriteresRechercheAdmin): Observable<PageResponse<Article>> {
+    let params = new HttpParams().set('page', criteres.page).set('taille', criteres.taille);
+    if (criteres.statut) {
+      params = params.set('statut', criteres.statut);
+    }
+    if (criteres.mesArticles) {
+      params = params.set('auteur', 'moi');
+    }
+    if (criteres.q) {
+      params = params.set('q', criteres.q);
+    }
+    return this.http.get<PageResponse<Article>>(`${this.baseUrl}/admin/recherche`, { params });
+  }
+
+  /** Nombre d'articles par vue du dashboard, et brouillons à finir (pastille du menu). */
+  compteursAdmin(): Observable<CompteursArticles> {
+    return this.http.get<CompteursArticles>(`${this.baseUrl}/admin/compteurs`);
   }
 
   getById(id: number): Observable<Article> {

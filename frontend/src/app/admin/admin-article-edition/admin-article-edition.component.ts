@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Article, ArticleRequest } from '../../core/models/models';
 import { ArticleService } from '../../core/services/article.service';
@@ -6,10 +6,10 @@ import { DashboardArticleFormComponent } from '../../components/dashboard-articl
 
 /** Administration : écrire un article (/dashboard/articles/nouveau) ou le modifier (/dashboard/articles/:id). */
 @Component({
-  selector: 'app-admin-article-edition',
-  standalone: true,
-  imports: [RouterLink, DashboardArticleFormComponent],
-  template: `
+    selector: 'app-admin-article-edition',
+    imports: [RouterLink, DashboardArticleFormComponent],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    template: `
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
       <h1 class="h2 mb-0">{{ id ? "Modifier l'article" : 'Ajouter un article' }}</h1>
       <a class="btn btn-sm btn-outline-secondary" routerLink="/dashboard/articles">Retour aux articles</a>

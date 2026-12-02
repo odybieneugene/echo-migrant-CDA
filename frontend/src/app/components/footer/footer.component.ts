@@ -1,4 +1,5 @@
-import { Component } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 
 /** Un lien du pied de page : sans adresse (url null), il s'affiche mais n'est pas cliquable. */
@@ -13,11 +14,11 @@ export interface LienExterne {
  * Pour activer un lien plus tard, il suffit de renseigner son `url` ci-dessous.
  */
 @Component({
-  selector: 'app-footer',
-  standalone: true,
-  imports: [NgTemplateOutlet],
-  templateUrl: './footer.component.html',
-  styleUrl: './footer.component.scss'
+    selector: 'app-footer',
+    imports: [NgTemplateOutlet, RouterLink],
+    templateUrl: './footer.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrl: './footer.component.scss'
 })
 export class FooterComponent {
   readonly currentYear = new Date().getFullYear();

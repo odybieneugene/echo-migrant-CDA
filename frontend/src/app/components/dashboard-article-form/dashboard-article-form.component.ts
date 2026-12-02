@@ -1,14 +1,14 @@
-import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, inject, ChangeDetectionStrategy } from '@angular/core';
+
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Article, ArticleRequest, NomDescription, TagSeo } from '../../core/models/models';
 import { ReferenceDataService } from '../../core/services/reference-data.service';
 
 @Component({
-  selector: 'app-dashboard-article-form',
-  standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
-  templateUrl: './dashboard-article-form.component.html'
+    selector: 'app-dashboard-article-form',
+    imports: [ReactiveFormsModule],
+    changeDetection: ChangeDetectionStrategy.Eager,
+    templateUrl: './dashboard-article-form.component.html'
 })
 export class DashboardArticleFormComponent implements OnInit, OnChanges {
   @Input() article: Article | null = null;
