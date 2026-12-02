@@ -41,10 +41,20 @@ public class ProductionConfigValidator {
     @Value("${app.site-url}")
     private String siteUrl;
 
+    @Value("${spring.mail.properties.mail.smtp.auth}")
+    private boolean smtpAuthentification;
+
+    @Value("${spring.mail.username}")
+    private String mailUtilisateur;
+
+    @Value("${spring.mail.password}")
+    private String mailMotDePasse;
+
     @PostConstruct
     void verifierAuDemarrage() {
         List<String> problemes = verifier(jwtSecret, adminPassword, dbPassword);
         problemes.addAll(verifierEmails(mailHost, siteUrl));
+        problemes.addAll(verifierIdentifiantsSmtp(smtpAuthentification, mailUtilisateur, mailMotDePasse));
         if (!problemes.isEmpty()) {
             throw new IllegalStateException("Configuration de production refusée :\n - " + String.join("\n - ", problemes));
         }
@@ -95,6 +105,23 @@ public class ProductionConfigValidator {
             problemes.add("SITE_URL doit être l'adresse publique du site en https:// (liens des emails)");
         } else if (siteUrl.endsWith("/")) {
             problemes.add("SITE_URL ne doit pas se terminer par / (ex. https://echomigrant.fr)");
+        }
+        return problemes;
+    }
+
+    /**
+     * Authentification SMTP activée (cas normal) sans identifiant : chaque envoi échoue (« Authentication failed »)
+     * et seul le journal le dit. L'inscription réussit mais l'email de confirmation n'arrive jamais,
+     * donc personne ne peut commenter. Vu lors de la répétition de mise en ligne.
+     */
+    static List<String> verifierIdentifiantsSmtp(boolean authentification, String utilisateur, String motDePasse) {
+        List<String> problemes = new ArrayList<>();
+        if (authentification && (utilisateur == null || utilisateur.isBlank())) {
+            problemes.add("MAIL_USERNAME vide alors que l'authentification SMTP est activée : aucun email ne partirait"
+                + " (identifiant du prestataire SMTP, ou MAIL_SMTP_AUTH=false pour un relais sans authentification)");
+        }
+        if (authentification && (motDePasse == null || motDePasse.isBlank())) {
+            problemes.add("MAIL_PASSWORD vide alors que l'authentification SMTP est activée : aucun email ne partirait");
         }
         return problemes;
     }

@@ -59,8 +59,10 @@ services:
       SITE_URL: ${PUBLIC_URL}
       MAIL_HOST: ${MAIL_HOST:?MAIL_HOST manquant dans .env}
       MAIL_PORT: ${MAIL_PORT:-587}
+      # Identifiants obligatoires tant que MAIL_SMTP_AUTH vaut true (le backend refuse de démarrer sinon)
       MAIL_USERNAME: ${MAIL_USERNAME:-}
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-true}
       MAIL_FROM: ${MAIL_FROM:?MAIL_FROM manquant dans .env}
     volumes:
       - uploads:/app/uploads

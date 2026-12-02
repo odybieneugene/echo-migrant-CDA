@@ -147,7 +147,8 @@ openssl rand -base64 18    # -> ADMIN_DEFAULT_PASSWORD (puis le noter dans un ge
 
 Le site envoie des emails : **confirmation d'adresse** à l'inscription (nécessaire pour commenter),
 **mot de passe oublié**, et **bienvenue à la newsletter** (avec lien de désinscription). En production,
-`MAIL_HOST` est obligatoire : sans lui, le backend refuse de démarrer.
+`MAIL_HOST` est obligatoire : sans lui, le backend refuse de démarrer. `MAIL_USERNAME` et `MAIL_PASSWORD` aussi,
+sauf relais SMTP sans authentification (`MAIL_SMTP_AUTH=false`) : sans eux, chaque envoi échouerait sans bruit.
 
 1. Créer un compte chez un prestataire d'emails transactionnels (Brevo, Mailjet, Scaleway TEM… ; offres
    gratuites suffisantes pour démarrer) et récupérer les identifiants SMTP (port 587, STARTTLS).

@@ -68,4 +68,15 @@ class ProductionConfigValidatorTest {
         assertThat(ProductionConfigValidator.verifierEmails("smtp.example.com", "https://echomigrant.fr/"))
             .singleElement().asString().contains("ne doit pas se terminer par /");
     }
+
+    @Test
+    void emails_identifiantsSmtpObligatoiresSiAuthentification() {
+        assertThat(ProductionConfigValidator.verifierIdentifiantsSmtp(true, "apikey", "secret-smtp")).isEmpty();
+        assertThat(ProductionConfigValidator.verifierIdentifiantsSmtp(true, "", " "))
+            .hasSize(2)
+            .anyMatch(p -> p.startsWith("MAIL_USERNAME vide"))
+            .anyMatch(p -> p.startsWith("MAIL_PASSWORD vide"));
+        // Relais SMTP sans authentification : identifiants facultatifs
+        assertThat(ProductionConfigValidator.verifierIdentifiantsSmtp(false, "", "")).isEmpty();
+    }
 }
