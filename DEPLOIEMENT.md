@@ -140,6 +140,25 @@ openssl rand -base64 18    # -> ADMIN_DEFAULT_PASSWORD (puis le noter dans un ge
 | `DB_PASSWORD` | généré — **pas** `echo_migrant` |
 | `JWT_SECRET` | généré, 32 caractères minimum |
 | `ADMIN_DEFAULT_EMAIL` / `ADMIN_DEFAULT_PASSWORD` | premier administrateur (12 caractères minimum) |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | serveur SMTP (voir ci-dessous) |
+| `MAIL_FROM` | expéditeur, ex. `Echo Migrant <no-reply@echo-migrant.exemple.fr>` |
+
+### Envoi des emails (SMTP)
+
+Le site envoie des emails : **confirmation d'adresse** à l'inscription (nécessaire pour commenter),
+**mot de passe oublié**, et **bienvenue à la newsletter** (avec lien de désinscription). En production,
+`MAIL_HOST` est obligatoire : sans lui, le backend refuse de démarrer.
+
+1. Créer un compte chez un prestataire d'emails transactionnels (Brevo, Mailjet, Scaleway TEM… ; offres
+   gratuites suffisantes pour démarrer) et récupérer les identifiants SMTP (port 587, STARTTLS).
+2. Déclarer le domaine d'envoi chez le prestataire et ajouter chez le registrar les enregistrements DNS
+   qu'il donne (**SPF**, **DKIM**, idéalement **DMARC**) : sans eux, les emails finissent en indésirables.
+3. Remplir `MAIL_*` dans `.env`. Les liens des emails utilisent `PUBLIC_URL` (en `https://`, sans `/` final).
+4. Tester : « Mot de passe oublié » avec son adresse, le lien doit arriver en moins d'une minute.
+   En cas d'échec : `dcp logs backend | grep -i mail`.
+
+> En développement (sans `MAIL_HOST`), les emails ne partent pas : ils sont écrits dans les journaux du
+> backend (`Email non envoyé (pas de serveur SMTP)`), lien compris.
 
 Le backend **refuse de démarrer** si une variable manque, si un secret est trop court, est une valeur
 de développement connue (`ChangeMoi123!`, `echo_migrant`, clé contenant « changeme »…) ou contient un
@@ -157,12 +176,12 @@ docker compose -f docker-compose.prod.yml --env-file .env up -d --build
 Première fois : 5 à 10 minutes (construction des images). Vérifier :
 
 ```bash
-docker compose -f docker-compose.prod.yml ps                        # 3 services "Up"
+docker compose -f docker-compose.prod.yml ps                        # 3 services "Up", backend "(healthy)"
 docker compose -f docker-compose.prod.yml logs backend | grep -E "migrations|vérifiée|Started"
-#   Successfully applied 7 migrations ...
+#   Successfully applied 10 migrations ...
 #   Configuration de production vérifiée : secrets présents et non triviaux
 #   Started EchoMigrantApplication in ... seconds
-curl -s http://127.0.0.1:8080/api/ping                              # {"message":"API Echo Migrant (Spring Boot) fonctionne ✅"}
+curl -s http://127.0.0.1:8080/api/ping                              # {"statut":"ok"}  (API et base joignables)
 ```
 
 > Docker Compose lit automatiquement le fichier `.env` du dossier : `--env-file .env` est facultatif ici.
@@ -218,6 +237,10 @@ connaître la **vraie adresse IP du visiteur**, utilisée pour limiter les tenta
 - [ ] Cookies de session : dans le navigateur (F12 → Application → Cookies), après connexion,
       `echo_migrant_session` (accès, 15 min) et `echo_migrant_refresh` (7 jours, chemin `/api/auth`) sont cochés
       **HttpOnly** et **Secure**, avec SameSite **Strict** ; aucune console ne montre d'erreur CSP
+
+- [ ] Mentions légales et politique de confidentialité : remplacer tous les `[à compléter]`
+      (`frontend/src/app/pages/legal/`), puis reconstruire l'image frontend
+- [ ] Emails : SPF/DKIM en place, « Mot de passe oublié » reçu (pas dans les indésirables)
 
 **Juste après**
 - [ ] Se connecter avec le compte admin initial, puis **changer son mot de passe** (« Mon compte »)
@@ -325,8 +348,17 @@ curl -s https://echo-migrant.exemple.fr/api/ping           # santé de l'API
 ```
 
 Les journaux Docker sont limités à 3 × 10 Mo par conteneur (`docker-compose.prod.yml`).
-Pour être alerté d'une panne : un service de surveillance externe (UptimeRobot, Better Stack…) qui
-appelle `/api/ping` toutes les 5 minutes.
+
+**Healthcheck Docker** : toutes les 30 s, Docker appelle `/api/ping` dans le conteneur backend. La route
+répond 200 seulement si l'API **et** la base répondent (503 sinon). Après 3 échecs le conteneur passe
+`unhealthy` (visible dans `dcp ps`) ; nginx ne démarre qu'une fois le backend `healthy`.
+
+**Être alerté d'une panne** (à faire dès la mise en ligne) : créer une sonde chez un service de
+surveillance externe gratuit (UptimeRobot, Better Stack…) :
+- type HTTP(S), adresse `https://echo-migrant.exemple.fr/api/ping`, toutes les 5 minutes ;
+- alerte si le code n'est pas 200 ou si le mot `ok` est absent ;
+- notification par email (et SMS/app si possible) à au moins deux personnes.
+La sonde passe par Caddy, nginx, le backend et la base : elle détecte aussi un certificat HTTPS expiré.
 
 | Symptôme | Cause probable | Solution |
 |---|---|---|
@@ -340,7 +372,9 @@ appelle `/api/ping` toutes les 5 minutes.
 | Déconnecté après 7 jours | fin normale de la session (jeton de rafraîchissement) | se reconnecter ; durée réglable : `DUREE_SESSION` (ex. `14d`) dans `.env` |
 | « Session expirée » juste après un changement de mot de passe, sur un autre appareil | normal : changer son mot de passe ferme toutes les autres sessions | se reconnecter avec le nouveau mot de passe |
 | « Trop de tentatives de connexion » (429) | 5 échecs pour ce compte depuis cette adresse (ou 20 depuis l'adresse) | attendre 15 min, ou redémarrer le backend (compteurs en mémoire). Journal : `logs backend \| grep "Connexion bloquée"` |
-| Tous les visiteurs bloqués en même temps | la vraie IP n'arrive pas au backend (profil `prod` absent, ou `X-Forwarded-For` non transmis) | vérifier `SPRING_PROFILES_ACTIVE=prod` et les `proxy_set_header` de `nginx.conf` |
+| Tous les visiteurs bloqués en même temps | la vraie IP n'arrive pas au backend (profil `prod` absent, ou `X-Forwarded-For` non transmis) | vérifier `SPRING_PROFILES_ACTIVE=prod`, `set_real_ip_from` et les `proxy_set_header` de `nginx.conf` (le proxy de l'hôte doit arriver par une adresse privée) |
+| Emails non reçus | SMTP mal configuré, ou SPF/DKIM absents (indésirables) | `dcp logs backend \| grep -i mail` ; vérifier le domaine chez le prestataire |
+| Backend `unhealthy` | base injoignable, ou démarrage trop long | `dcp logs backend` ; `dcp ps postgres` |
 
 ## 10. Ce qui a été vérifié
 
@@ -371,5 +405,6 @@ Non vérifiable hors d'un vrai serveur : DNS, certificat Let's Encrypt, pare-feu
   GitHub Container Registry et déployer automatiquement sur le serveur (SSH depuis GitHub Actions)
   quand `main` est vert — plus de construction sur le serveur.
 - **Sauvegardes hors site** automatiques (rclone vers un stockage objet) avec alerte en cas d'échec.
-- **Envoi réel de la newsletter** (service d'emailing) avec lien de désinscription.
+- **Envoi des numéros de la newsletter** : l'inscription, l'email de bienvenue et la désinscription
+  existent ; reste l'envoi groupé des numéros (service d'emailing).
 - **Surveillance** : métriques Spring Boot Actuator, tableau de bord, alertes.

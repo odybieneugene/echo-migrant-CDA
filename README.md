@@ -46,7 +46,7 @@ DB_PORT=5433 mvn spring-boot:run        # Bash
 
 Sans `DB_PORT`, le backend cherche un PostgreSQL local sur le port 5432 (base, utilisateur et mot de passe : `echo_migrant`).
 
-**Frontend** (nécessite Node 20+) :
+**Frontend** (nécessite Node 22.22+ ou 24, Angular 22) :
 
 ```bash
 cd frontend
