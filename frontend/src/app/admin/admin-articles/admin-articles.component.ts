@@ -7,6 +7,7 @@ import { Article } from '../../core/models/models';
 import { ArticleService } from '../../core/services/article.service';
 import { AuthService } from '../../core/services/auth.service';
 import { correspond, pluriel } from '../outils';
+import { CompteursAdminService } from '../compteurs-admin.service';
 
 export type FiltreStatut = 'tous' | 'publie' | 'brouillon' | 'archive';
 export type ActionGroupee = '' | 'publie' | 'brouillon' | 'archive' | 'supprimer';
@@ -37,6 +38,7 @@ export class AdminArticlesComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   readonly authService = inject(AuthService);
+  private compteurs = inject(CompteursAdminService);
 
   readonly libellesStatuts = LIBELLES_STATUTS;
   readonly vues: { valeur: FiltreStatut; libelle: string }[] = [
@@ -85,6 +87,7 @@ export class AdminArticlesComponent implements OnInit {
     this.articleService.getAllAdmin().subscribe({
       next: (articles) => {
         this.articles = articles;
+        this.compteurs.depuis(articles);
         this.loading = false;
         this.retirerSelectionDisparue();
       },

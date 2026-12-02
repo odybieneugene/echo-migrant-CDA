@@ -126,6 +126,21 @@ $survol-texte: #ffb3dc; // rose clair : lisible sur fond sombre (le rose vif ne 
     &.actif { background: var(--em-rose); color: #fff; font-weight: 600; }
   }
 
+  // Pastille (nombre de brouillons), comme les bulles de WordPress
+  .adm-pastille {
+    margin-left: auto;
+    min-width: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: #d63638;
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 18px;
+    text-align: center;
+  }
+  .actif .adm-pastille { background: #fff; color: var(--em-rose-fonce); }
+
   .adm-sous-menu {
     display: none;
     background: #0d1829;

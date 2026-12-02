@@ -66,9 +66,17 @@
       <li [class.deplie]="dansRubrique('/dashboard/articles')">
         <a routerLink="/dashboard/articles" routerLinkActive="actif">
           <app-admin-icone nom="articles"></app-admin-icone> Articles
+          @if (compteurs.brouillons(); as n) {
+            <span class="adm-pastille" [attr.title]="n + (n > 1 ? ' brouillons' : ' brouillon') + ' à finir'">
+              {{ n }}<span class="visually-hidden"> {{ n > 1 ? 'brouillons' : 'brouillon' }}</span>
+            </span>
+          }
         </a>
         <ul class="adm-sous-menu">
           <li><a routerLink="/dashboard/articles" routerLinkActive="courant" [routerLinkActiveOptions]="{ exact: true }">Tous les articles</a></li>
+          @if (compteurs.brouillons()) {
+            <li><a routerLink="/dashboard/articles" [queryParams]="{ statut: 'brouillon' }">Brouillons</a></li>
+          }
           <li><a routerLink="/dashboard/articles/nouveau" routerLinkActive="courant">Ajouter</a></li>
         </ul>
       </li>

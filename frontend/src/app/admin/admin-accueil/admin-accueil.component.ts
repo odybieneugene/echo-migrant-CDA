@@ -2,6 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { CompteursAdminService } from '../compteurs-admin.service';
 import { forkJoin, of, catchError, Observable } from 'rxjs';
 import { Article, Commentaire } from '../../core/models/models';
 import { ArticleService } from '../../core/services/article.service';
@@ -45,6 +46,7 @@ function parDateDecroissante(a: Article, b: Article): number {
 export class AdminAccueilComponent implements OnInit {
   readonly authService = inject(AuthService);
   private articleService = inject(ArticleService);
+  private pastilles = inject(CompteursAdminService);
   private commentaireService = inject(CommentaireService);
   private utilisateurService = inject(UtilisateurService);
   private newsletterService = inject(NewsletterService);
@@ -138,6 +140,7 @@ export class AdminAccueilComponent implements OnInit {
   }
 
   private majArticles(articles: Article[]): void {
+    this.pastilles.depuis(articles);
     this.articles = articles;
     this.compteurs = compterParStatut(articles);
     const moi = this.authService.currentUser()?.id;

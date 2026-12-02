@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../../core/services/auth.service';
 import { AvatarComponent } from '../../components/avatar/avatar.component';
 import { AdminIconeComponent } from '../admin-icone.component';
+import { CompteursAdminService } from '../compteurs-admin.service';
 
 const LIBELLES_ROLES: Record<string, string> = {
   admin: 'Administrateur', journaliste: 'Journaliste', redacteur: 'Rédacteur', lecteur: 'Lecteur'
@@ -27,6 +28,7 @@ export class AdminLayoutComponent {
   readonly authService = inject(AuthService);
   private router = inject(Router);
   private element = inject(ElementRef<HTMLElement>);
+  readonly compteurs = inject(CompteursAdminService);
 
   /** Menu déroulant ouvert dans la barre du haut. */
   deroulant: 'creer' | 'profil' | null = null;
@@ -34,6 +36,7 @@ export class AdminLayoutComponent {
   menuOuvert = false;
 
   constructor() {
+    this.compteurs.charger();
     // Changer de page referme les menus
     this.router.events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => {
       this.deroulant = null;

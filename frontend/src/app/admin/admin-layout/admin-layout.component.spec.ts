@@ -1,7 +1,8 @@
+import { environment } from '../../../environments/environment';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, UrlTree } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AdminLayoutComponent } from './admin-layout.component';
 import { AppComponent } from '../../app.component';
 import { adminGuard } from '../../core/guards/admin.guard';
@@ -45,6 +46,30 @@ describe('Administration façon WordPress', () => {
   it("rédacteur : ni Utilisateurs ni Newsletter dans le menu", () => {
     const element: HTMLElement = creer(['redacteur']).nativeElement;
     expect(liensDuMenu(element)).toEqual(['Tableau de bord', 'Articles', 'Profil', 'Voir le site']); // ni Commentaires
+  });
+
+  it('pastille des brouillons : tous pour le journaliste, seulement les siens pour un rédacteur', () => {
+    const articles = [
+      { id: 1, statut: { id: 1, nom: 'brouillon' }, auteurId: 1 },
+      { id: 2, statut: { id: 1, nom: 'brouillon' }, auteurId: 2 },
+      { id: 3, auteurId: 2 }, // sans statut = brouillon
+      { id: 4, statut: { id: 2, nom: 'publie' }, auteurId: 1 }
+    ];
+    for (const [role, attendu] of [['journaliste', '3'], ['redacteur', '1']]) {
+      TestBed.resetTestingModule();
+      const fixture = creer([role]);
+      TestBed.inject(HttpTestingController).expectOne(`${environment.apiUrl}/articles/admin`).flush(articles);
+      fixture.detectChanges();
+      const pastille = fixture.nativeElement.querySelector('#adm-menu .adm-pastille') as HTMLElement | null;
+      expect(pastille?.textContent?.trim().split(' ')[0]).withContext(role).toBe(attendu);
+    }
+  });
+
+  it('pas de pastille sans brouillon', () => {
+    const fixture = creer(['admin']);
+    TestBed.inject(HttpTestingController).expectOne(`${environment.apiUrl}/articles/admin`).flush([]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.adm-pastille')).toBeNull();
   });
 
   it('le menu du profil s\'ouvre au clic et se referme avec Échap', () => {
